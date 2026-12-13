@@ -18,3 +18,6 @@ data/llm_baseline.json
 data/shortlist.csv
 data/redactions.json
 redaction_review.csv
+
+# Prototype spec: kept locally, not in the repo
+Grantmaker Flight Simulator prototype spec.md
