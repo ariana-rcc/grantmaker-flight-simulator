@@ -228,6 +228,34 @@ details[open]>summary::before{transform:rotate(45deg)}
 tr.you td{font-weight:var(--w-bold)}
 #calSvg{width:100%;height:auto;display:block;margin-top:var(--s1)}
 #rpCalWrap{max-width:560px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.callcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--s2);margin-top:var(--s2)}
+.callcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s2);box-shadow:var(--shadow)}
+.callcard .k{font-size:var(--fs-sm);color:var(--text-2)}
+.callcard .v{font-size:var(--fs-h1);font-weight:var(--w-bold);line-height:1.2;margin:var(--s1) 0 2px;font-variant-numeric:tabular-nums}
+.callcard p{margin:0;font-size:var(--fs-sm);color:var(--text-2)}
+.callcard .cbar{height:6px;border-radius:3px;background:var(--subtle);margin-top:var(--s1);overflow:hidden}
+.callcard .cbar span{display:block;height:100%;background:var(--blue)}
+.callcard.first .cbar span{background:var(--text-2)}
+.callcard.ref{background:var(--subtle);box-shadow:none}
+.callcard.ref .v{color:var(--text-2)}
+.callcard.ref .cbar{background:var(--border)}
+.callcard.ref .cbar span{background:var(--text-2);opacity:.55}
+#callTable td.call .ic{display:inline-block;width:1.2em;font-weight:var(--w-bold)}
+#callTable td.call.ok .ic{color:var(--pos)}#callTable td.call.no .ic{color:var(--neg)}
+#callTable td.changed,.changed-key{background:color-mix(in srgb,var(--blue) 12%,transparent);box-shadow:inset 3px 0 0 var(--blue)}
+.changed-key{padding:0 4px;border-radius:3px}
+.trend-legend{display:flex;gap:var(--s3);font-size:var(--fs-sm);color:var(--text-2);margin-top:var(--s1)}
+.trend-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.trend-legend .lg-before::before{border-radius:50%;background:var(--text-2)}
+.trend-legend .lg-after::before{background:var(--blue)}
+.trend-box{position:relative}
+#trendSvg{width:100%;height:auto;display:block;margin-top:var(--s1);overflow:visible}
+#trendSvg .hit{fill:transparent;cursor:default}
+#trendSvg .hit:focus{outline:none}
+#trendSvg .hit:focus-visible,#trendSvg .hit:hover{fill:color-mix(in srgb,var(--text) 6%,transparent)}
+.trend-tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:6px 10px;font-size:var(--fs-sm);white-space:nowrap;transform:translate(-50%,-100%)}
+.trend-tip b{display:block}
 #rpCalSvg{width:100%;height:auto;display:block;margin-top:var(--s1)}
 .tile .profile-line{margin-top:var(--s1);color:var(--text)}
 .x2{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:var(--s1);margin-top:var(--s2);font-size:var(--fs-sm)}
@@ -400,6 +428,13 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
         <div class="wait" id="sparWait" role="status"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="small muted">Reading your decision...</span></div>
         <ol class="qs" id="sparQs" aria-live="polite"></ol>
         <p class="status mb1" id="sparNote"></p>
+        <fieldset><legend>Your call after sparring</legend>
+          <div class="seg">
+            <label><input type="radio" name="rfund" value="yes" id="rFundYes">Fund</label>
+            <label><input type="radio" name="rfund" value="no" id="rFundNo">Don't fund</label>
+          </div>
+          <p class="was mt1" id="wasFund"></p>
+        </fieldset>
         <fieldset><legend>Revise once, if they changed your mind</legend>
           <div id="revFundedWrap">
           <p class="q" id="qFunded2">Chance the regrantors funded it?</p>
@@ -461,6 +496,27 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
   <p class="lead" id="resLead"></p>
   <div class="actions mt2" id="resActions"><button class="btn" type="button" id="resHome">Back to start</button><button class="btn ghost" type="button" id="resReset" hidden>Reset practice</button><button class="btn ghost" type="button" id="resReport" hidden>Back to the Screening report</button></div>
 
+  <section id="resCalls" class="mt4" aria-labelledby="callsHead" hidden>
+    <h3 id="callsHead">Your calls</h3>
+    <p class="small muted mt1" id="callsLead"></p>
+    <div class="callcards" id="callCards"></div>
+    <p class="mt2" id="callSentence"></p>
+    <div class="scroll"><table id="callTable">
+      <thead><tr><th>Proposal</th><th>Regrantors</th><th>Your first call</th><th>After sparring</th></tr></thead>
+      <tbody id="callRows"></tbody>
+    </table></div>
+    <p class="small muted mt1" id="callLegend"><span aria-hidden="true">✓</span> same call as the regrantors · <span aria-hidden="true">✕</span> a different call · <span class="changed-key">Highlighted</span>: you changed your mind after sparring.</p>
+    <div class="panel mt3" id="trendWrap">
+      <h3 id="trendHead">Your prediction score over time</h3>
+      <p class="small muted mt1">From your “Chance the regrantors funded it” forecasts. 0 is always guessing how often they funded; +100 is perfect.</p>
+      <div class="trend-legend" id="trendLegend" aria-hidden="true"><span class="lg-before">Before sparring</span><span class="lg-after">After sparring</span></div>
+      <div class="trend-box"><svg id="trendSvg" role="img" aria-describedby="trendCaption"></svg><div class="pts" id="trendBars"></div><div class="trend-tip" id="trendTip" hidden></div></div>
+      <p class="mt1 mb0" id="trendCaption"></p>
+      <table class="sr-only" id="trendTable"><caption>Your prediction score by session</caption>
+        <thead><tr><th>Session</th><th>Before sparring</th><th>After sparring</th><th>Same call as the regrantors</th></tr></thead><tbody id="trendRows"></tbody></table>
+    </div>
+  </section>
+
   <h3 class="mt4">Screening results (your score)</h3>
   <div class="tiles" id="resTiles"></div>
   <p class="small muted mt1" id="resScreenNote"></p>
@@ -476,7 +532,7 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
       <div class="x2" id="resX2"></div>
       <p class="small muted mt1 mb0" id="x2Note"></p>
     </div>
-    <div class="panel">
+    <div class="panel" id="calPanel">
       <h3>Calibration</h3>
       <p class="small muted mt1" id="calCaption"></p>
       <svg id="calSvg" role="img" aria-label="Calibration chart: your stated chance a project delivers against the share that delivered"></svg>
@@ -559,6 +615,7 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
 <dialog id="dlg" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
   <h3 id="dlgTitle">Reset practice?</h3>
   <p id="dlgBody" class="mt1">This clears your practice answers. Your screening answers are kept.</p>
+  <p class="small muted mt1">Your calls and scores so far stay in your score-over-time chart.</p>
   <div class="actions"><button class="btn ghost" type="button" id="dlgCancel">Cancel</button><button class="btn danger" type="button" id="dlgOk">Reset practice</button></div>
 </dialog>
 
@@ -578,7 +635,7 @@ const hasFunded = p => !!p && typeof p.funded === 'number';
 /* outcomes with funded = the real decision; answers loaded into the database before funded existed lack it */
 const withFunded = (o, funded) => o && (o.funded || typeof funded !== 'boolean' ? o : Object.assign({}, o, {funded: {value: funded, source: 'verified'}}));
 
-let state = {player: null, forecasts: {}};
+let state = {player: null, forecasts: {}, history: []};
 let db = null, uid = null, sample = null, dirty = false, cur = null, editor = false, openedAt = null;
 
 function local(get, val) {
@@ -605,6 +662,9 @@ function confirmDialog() {
 }
 async function resetPractice() {
   if (!(await confirmDialog())) return;
+  const kept = Object.entries(state.forecasts).filter(([id, f]) => isDone(f) && (f.mode ? f.mode === 'practice' : isPracticeId(id))).map(([id, f]) => archive(f, id));
+  state.history = mergeHistory(state.history, kept);
+  state.practice_runs = practiceRun() + 1;
   for (const c of CASES) if (!c.holdout) delete state.forecasts[c.id];
   for (const [id, f] of Object.entries(state.forecasts)) if (f.mode === 'practice') delete state.forecasts[id];
   state.practice_reset_at = new Date().toISOString();
@@ -612,6 +672,22 @@ async function resetPractice() {
   cur = null; openedAt = null; dirty = false;
   await persist();
   next();
+}
+/* sessions: each Practice run (a reset starts the next) and the one Screening run. Entries carry session_id;
+   older ones get it from their mode and the current Practice run. */
+const practiceRun = () => state.practice_runs || (state.practice_reset_at ? 2 : 1);
+const sessionNow = mode => mode === 'screening' ? 'screening-1' : 'practice-' + practiceRun();
+const sessionOf = (f, id, runs = practiceRun()) => f.session_id || ((f.mode ? f.mode === 'screening' : !isPracticeId(id || f.case_id)) ? 'screening-1' : 'practice-' + runs);
+/* finished Practice answers are kept, compactly, when practice is reset, so the score-over-time chart keeps them */
+const ARCHIVE_KEYS = ['case_id', 'mode', 'session_id', 'stage', 'fund', 'revised_fund', 'p', 'revised', 'revised_p', 'opened_at', 'updated_at'];
+function archive(f, id) {
+  const a = {}; for (const k of ARCHIVE_KEYS) if (f[k] !== undefined) a[k] = f[k];
+  a.case_id = a.case_id || id; a.session_id = sessionOf(f, id); return a;
+}
+function mergeHistory(a, b) {
+  const seen = new Map();
+  for (const h of [...(a || []), ...(b || [])]) seen.set(h.session_id + '|' + h.case_id, h);
+  return [...seen.values()];
 }
 const setFor = () => CASES.filter(c => state.player && c.holdout === (state.player.mode === 'screening'));
 const isDone = f => f && f.stage === 'done';
@@ -623,7 +699,7 @@ async function persist() {
   try {
     await db.doc('players/' + uid).set({display_name: state.player.name, mode: state.player.mode,
       names_hidden: state.player.namesHidden, created_at: state.player.created_at, forecasts: state.forecasts,
-      practice_reset_at: state.practice_reset_at || null});
+      practice_reset_at: state.practice_reset_at || null, practice_runs: practiceRun(), history: state.history || []});
   } catch (err) {
     db = null;  /* e.g. a view-only share cannot write: carry on in this browser */
     $('storeNote').textContent = 'Your account could not save these, so they are kept in this browser only.';
@@ -776,7 +852,7 @@ function syncForm() {
   const f = cur && state.forecasts[cur.id];
   if (f && f.p) {
     const changed = +$('rDelivered').value !== Math.round(f.p.delivered * 100) || +$('rFollow').value !== Math.round(f.p.follow_on * 100) ||
-      (hasFunded(f.p) && +$('rFunded').value !== Math.round(f.p.funded * 100));
+      (hasFunded(f.p) && +$('rFunded').value !== Math.round(f.p.funded * 100)) || $('rFundYes').checked !== f.fund;
     $('sparBtn').textContent = changed ? 'Save revised forecasts' : 'Keep my forecasts';
   }
 }
@@ -821,6 +897,9 @@ function showQuestions(text) {
 async function startSpar() {
   const c = cur, f = state.forecasts[c.id];
   $('rDelivered').value = Math.round(f.p.delivered * 100); $('rFollow').value = Math.round(f.p.follow_on * 100);
+  /* the call can change once here; it starts at the first call */
+  $('rFundYes').checked = f.fund; $('rFundNo').checked = !f.fund;
+  $('wasFund').textContent = 'Your first call: ' + (f.fund ? 'Fund' : "Don't fund");
   /* a case decided before the funded forecast existed has nothing to revise there */
   $('revFundedWrap').hidden = !hasFunded(f.p);
   $('rFunded').value = hasFunded(f.p) ? Math.round(f.p.funded * 100) : 50;
@@ -896,7 +975,7 @@ function fundedLine(f, fin, funded, r) {
   if (p === null) return '';
   const y = funded ? 1 : 0, bb = r > 0 && r < 1 ? r * (1 - r) : null;
   const pts = bb === null ? '' : ` → ${fmtPts(Math.round(100 * (1 - (p - y) ** 2 / bb)))} (0 is always guessing ${pct(r)})`;
-  return `Funding: You'd ${f.fund ? 'fund' : 'pass on'} it · You thought ${pct(p)} the experts did · They ${funded ? 'did' : 'didn\u2019t'}${pts}`;
+  return `Funding: You'd ${finalCall(f) ? 'fund' : 'pass on'} it · You thought ${pct(p)} the experts did · They ${funded ? 'did' : 'didn\u2019t'}${pts}`;
 }
 
 function commentBlock(x) {
@@ -918,10 +997,11 @@ function reveal() {
   $('rvDecisionNote').textContent = d.funded
     ? `${money(d.amount_usd)} raised, ${money(d.regrantor_usd)} from regrantors (${d.funders.join(', ') || 'unnamed'})${d.crowd_usd ? ` and ${money(d.crowd_usd)} from other donors` : ''}.`
     : 'It never reached its minimum. A regrantor looked at it and did not back it.';
-  const same = f.fund === d.funded, vd = $('rvVerdict');
+  const call = finalCall(f), same = call === d.funded, vd = $('rvVerdict');
+  const was = call !== f.fund ? ` (after sparring; your first call was ${f.fund ? 'Fund' : 'Don\'t fund'})` : '';
   vd.className = 'verdict ' + (same ? 'same' : 'diff');
   vd.replaceChildren(el('b', same ? 'Same call as the regrantors \u2713' : 'You called it differently'),
-    el('span', same ? `You chose ${f.fund ? 'Fund' : 'Don\'t fund'}, and so did they.` : `You chose ${f.fund ? 'Fund' : 'Don\'t fund'}; the regrantors ${d.funded ? 'funded it' : 'did not fund it'}. What happened next is below.`));
+    el('span', same ? `You chose ${call ? 'Fund' : 'Don\'t fund'}${was}, and so did they.` : `You chose ${call ? 'Fund' : 'Don\'t fund'}${was}; the regrantors ${d.funded ? 'funded it' : 'did not fund it'}. What happened next is below.`));
   /* restart the entrance animations for this case */
   for (const n of [vd, ...document.querySelectorAll('#revealView .gauge-card')]) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
   outcomeCard('delivered', 'rvDelivered'); outcomeCard('follow_on', 'rvFollow');
@@ -978,6 +1058,7 @@ function reveal() {
 const S = Scoring, f2 = x => x === null || x === undefined ? '-' : x.toFixed(2);
 const pctOrDash = x => x === null || x === undefined ? '-' : pct(x);
 const finalP = f => f.revised ? f.revised_p : f.p;
+const finalCall = f => typeof f.revised_fund === 'boolean' ? f.revised_fund : f.fund;
 function evalRows(list, getOutcomes, getBase) {
   /* list: [{c|a, f}]. Rows for the player, Claude and the baselines; each row's skill is against the
      base rate on that row's own cases. */
@@ -1044,7 +1125,7 @@ function drawCal(svg, items, labels = {x: 'You said', y: 'Came true'}) {
 }
 
 let calItems = [];
-const calObserver = new ResizeObserver(() => { if (!$('results').hidden) drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'}); });
+const calObserver = new ResizeObserver(() => { if (!$('results').hidden && !$('calPanel').hidden) drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'}); });
 calObserver.observe($('calSvg'));
 
 /* results screen: one renderer for the player's own results and, for editors, a candidate's */
@@ -1167,6 +1248,143 @@ function gauge(value, baseBrier, small) {
   return wrap;
 }
 
+/* ---- Your calls: cards, sentence, table and the score-over-time chart. Rows come from stored records (current answers
+   plus Practice runs kept at reset); Scoring.summary does all the counting and scoring, this only renders it. ---- */
+function callRows(forecasts, history, answers, all, runs) {
+  const entries = [...(history || []).map(h => [h.case_id, h]), ...Object.entries(forecasts || {})], out = [];
+  for (const [id, f] of entries) {
+    if (!isDone(f)) continue;
+    const c = CASES.find(x => x.id === id);
+    if (!c || (c.holdout && !all)) continue;
+    const a = c.holdout ? answers && answers[id] : null;
+    const decision = c.holdout ? a && a.funded : c.reveal && c.reveal.decision.funded;
+    if (typeof decision !== 'boolean') continue;
+    out.push({id, title: (a && a.title) || c.title, session: sessionOf(f, id, runs), first: f.fund, final: f.revised_fund, decision,
+              p: hasFunded(f.p) ? f.p.funded : null, pRev: f.revised && hasFunded(f.revised_p) ? f.revised_p.funded : null,
+              at: f.opened_at || f.updated_at || ''});
+  }
+  /* sessions in the order they started: "Session 1 · Dec 12, 2026" */
+  const start = {};
+  for (const r of out) if (!(r.session in start) || (r.at && r.at < start[r.session])) start[r.session] = r.at;
+  const order = Object.keys(start).sort((a, b) => (start[a] || '') < (start[b] || '') ? -1 : (start[a] || '') > (start[b] || '') ? 1 : a < b ? -1 : 1);
+  const label = {};
+  order.forEach((id, i) => { const t = start[id] && Date.parse(start[id]);
+    label[id] = `Session ${i + 1}` + (t ? ' · ' + new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : '') + (id.startsWith('screening') ? ' (Screening)' : ''); });
+  const at = id => CASES.findIndex(c => c.id === id);
+  out.sort((a, b) => order.indexOf(a.session) - order.indexOf(b.session) || at(a.id) - at(b.id));
+  for (const r of out) r.sessionLabel = label[r.session];
+  return out;
+}
+const callWord = v => v ? 'Fund' : 'Don’t fund';
+function callCell(call, ok, changed) {
+  const td = el('td', null, 'call ' + (ok ? 'ok' : 'no') + (changed ? ' changed' : ''));
+  td.append(el('span', ok ? '✓' : '✕', 'ic'), callWord(call),
+            el('span', (ok ? ' (same as the regrantors' : ' (different from the regrantors') + (changed ? '; changed after sparring)' : ')'), 'sr-only'));
+  td.querySelector('.ic').setAttribute('aria-hidden', 'true');
+  return td;
+}
+let trendSessions = [];
+function renderCalls(rows, focus) {
+  $('resCalls').hidden = !rows.length;
+  if (!rows.length) { trendSessions = []; return; }
+  const sm = S.summary(rows, focus);
+  $('callsLead').textContent = `${sm.focusLabel}: ${sm.rows.length} case${sm.rows.length === 1 ? '' : 's'}.` + (sm.sessions.length > 1 ? ' The chart covers every session.' : '');
+  const card = (cls, k, x, note) => {
+    const d = el('div', null, 'callcard ' + cls), bar = el('div', null, 'cbar'), fill = el('span');
+    fill.style.width = (x.n ? 100 * x.matched / x.n : 0) + '%'; bar.append(fill);
+    bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${x.matched} of ${x.n}`);
+    d.append(el('div', k, 'k'), el('div', `${x.matched} of ${x.n}`, 'v'), el('p', note), bar);
+    return d;
+  };
+  $('callCards').replaceChildren(card('first', 'Your first calls', sm.first, 'same call as the regrantors'),
+    card('final', 'After sparring', sm.final, 'same call as the regrantors'),
+    card('ref', 'Funding everything', sm.fundAll, 'what saying Fund every time would match'));
+  const ch = sm.changed;
+  $('callSentence').textContent = ch.n ? `Sparring changed your mind ${ch.n} time${ch.n === 1 ? '' : 's'}: ${ch.better} for the better, ${ch.worse} for the worse.`
+    : 'Sparring didn’t change any of your calls.';
+  $('callRows').replaceChildren(...sm.rows.map(r => {
+    const tr = el('tr');
+    tr.append(el('td', r.title), el('td', r.decision ? 'Funded' : 'Not funded'), callCell(r.first, r.firstMatched, false), callCell(r.final, r.finalMatched, r.changed));
+    return tr;
+  }));
+  trendSessions = sm.sessions; drawTrend();
+}
+const fmtScore = x => x === null || x === undefined ? 'No score' : fmtPts(x);
+/* the chart: x = session, y = score from -100 to +100 (lower values are clamped and marked); under 3 scored sessions,
+   this session's two scores as bars instead */
+function drawTrend() {
+  const sessions = trendSessions, svg = $('trendSvg'), bars = $('trendBars'), tip = $('trendTip');
+  tip.hidden = true;
+  const scored = sessions.filter(x => x.first.score !== null || x.final.score !== null), left = sessions.length - scored.length;
+  $('trendRows').replaceChildren(...sessions.map(x => { const tr = el('tr');
+    tr.append(el('td', x.label), el('td', fmtScore(x.first.score)), el('td', fmtScore(x.final.score)), el('td', `${x.final.matched} of ${x.final.n}`)); return tr; }));
+  const both = scored.filter(x => x.first.score !== null && x.final.score !== null);
+  const d = both.length ? both.reduce((a, x) => a + x.final.score - x.first.score, 0) / both.length : null;
+  const cap = [];
+  if (!scored.length) cap.push('No score yet: a score needs your “Chance the regrantors funded it” forecasts on a set with both funded and unfunded projects.');
+  else if (d !== null) { const r = Math.round(d); cap.push(r === 0 ? 'Sparring didn’t change your score on average.' : `Sparring ${r > 0 ? 'raised' : 'lowered'} your score by ${Math.abs(r)} point${Math.abs(r) === 1 ? '' : 's'} on average.`); }
+  if (left && scored.length) cap.push(`${left} session${left === 1 ? ' has' : 's have'} no score and ${left === 1 ? 'is' : 'are'} left out (no funded forecasts, or every case had the same answer).`);
+  const line = scored.length >= 3;
+  svg.toggleAttribute('hidden', !line); $('trendLegend').hidden = !line; bars.hidden = line || !scored.length;  /* SVG has no hidden property */
+  svg.setAttribute('role', 'group');
+  if (!line) {
+    bars.replaceChildren();
+    if (scored.length) {
+      const last = scored[scored.length - 1];
+      const axis = el('div', null, 'paxis'), at = el('div', null, 't');
+      at.append(el('span', '−100', 'lo'), el('span', 'Guessing the funding rate', 'mid'), el('span', '+100', 'hi'));
+      axis.append(el('span'), at, el('span')); axis.setAttribute('aria-hidden', 'true');
+      bars.append(el('p', last.label, 'small muted mb0'), axis, pointsRow({name: 'Before sparring', pts: last.first.score}, false, null),
+                  pointsRow({name: 'After sparring', pts: last.final.score, you: true}, false, null));
+      bars.setAttribute('role', 'group');
+      bars.setAttribute('aria-label', `${last.label}: before sparring ${fmtScore(last.first.score)}, after sparring ${fmtScore(last.final.score)}. 0 is guessing the funding rate.`);
+      cap.unshift('Play more sessions to see your trend.');
+    }
+    svg.replaceChildren(); $('trendCaption').textContent = cap.join(' ');
+    return;
+  }
+  const W = Math.max(svg.clientWidth || svg.parentElement.clientWidth || 600, 320), H = 280, m = {l: 52, r: 20, t: 24, b: 44};
+  const w = W - m.l - m.r, h = H - m.t - m.b, n = scored.length;
+  const X = i => m.l + (n === 1 ? w / 2 : i * w / (n - 1)), Y = v => m.t + (100 - Math.max(-100, Math.min(100, v))) / 200 * h;
+  const NS = 'http://www.w3.org/2000/svg', mk = (tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+  svg.setAttribute('aria-label', `Line chart of your prediction score over ${n} sessions, from −100 to +100; 0 is guessing the funding rate. ` +
+    scored.map(x => `${x.label}: before sparring ${fmtScore(x.first.score)}, after ${fmtScore(x.final.score)}`).join('; ') + '. The table below has the same numbers.');
+  for (const v of [-100, -50, 0, 50, 100]) {
+    svg.append(mk('line', {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--text-2)' : 'var(--border)', 'stroke-dasharray': v === 0 ? '6 4' : 'none'}));
+    svg.append(mk('text', {x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--text-2)'}, v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'));
+  }
+  svg.append(mk('text', {x: W - m.r, y: Y(0) - 6, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--text-2)'}, 'Guessing the funding rate'));
+  scored.forEach((x, i) => svg.append(mk('text', {x: X(i), y: H - m.b + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--text-2)'}, String(i + 1))));
+  svg.append(mk('text', {x: m.l + w / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--text-2)'}, 'Session'));
+  const series = [{key: 'first', color: 'var(--text-2)', dash: '6 4', shape: 'circle'}, {key: 'final', color: 'var(--blue)', dash: 'none', shape: 'square'}];
+  for (const sr of series) {
+    const pts = scored.map((x, i) => [i, x[sr.key].score]).filter(([, v]) => v !== null);
+    if (pts.length > 1) svg.append(mk('polyline', {points: pts.map(([i, v]) => `${X(i)},${Y(v)}`).join(' '), fill: 'none', stroke: sr.color, 'stroke-width': 2, 'stroke-dasharray': sr.dash, class: 'series-' + sr.key}));
+    for (const [i, v] of pts) {
+      const cx = X(i), cy = Y(v);
+      svg.append(sr.shape === 'circle' ? mk('circle', {cx, cy, r: 5, fill: sr.color, class: 'mark-' + sr.key}) : mk('rect', {x: cx - 5, y: cy - 5, width: 10, height: 10, fill: sr.color, class: 'mark-' + sr.key}));
+      if (v < -100) svg.append(mk('text', {x: cx, y: cy + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--neg)', class: 'clipped'}, '▼ ' + fmtPts(v)));
+    }
+  }
+  /* hover and keyboard focus: one hit area per session shows the tooltip */
+  const show = (x, i) => {
+    tip.replaceChildren(el('b', x.label), `Before sparring ${fmtScore(x.first.score)} · After sparring ${fmtScore(x.final.score)}`, el('br'), `${x.final.matched} of ${x.final.n} same call`);
+    const k = svg.getBoundingClientRect().width / W, top = Math.min(...['first', 'final'].map(q => x[q].score).filter(v => v !== null).map(Y));
+    tip.style.left = X(i) * k + 'px'; tip.style.top = (top - 10) * k + 'px'; tip.hidden = false;
+  };
+  scored.forEach((x, i) => {
+    const half = n === 1 ? w / 2 : w / (n - 1) / 2;
+    const hit = mk('rect', {x: X(i) - half, y: m.t, width: 2 * half, height: h, class: 'hit', tabindex: 0, role: 'img',
+      'aria-label': `${x.label}: before sparring ${fmtScore(x.first.score)}, after sparring ${fmtScore(x.final.score)}, ${x.final.matched} of ${x.final.n} same call`});
+    hit.addEventListener('mouseenter', () => show(x, i)); hit.addEventListener('focus', () => show(x, i));
+    hit.addEventListener('mouseleave', () => { tip.hidden = true; }); hit.addEventListener('blur', () => { tip.hidden = true; });
+    svg.append(hit);
+  });
+  $('trendCaption').textContent = cap.join(' ');
+}
+new ResizeObserver(() => { if (!$('results').hidden && !$('trendSvg').hasAttribute('hidden') && trendSessions.length) drawTrend(); }).observe($('trendWrap'));
+
 let res = {rows: [], filter: 'all', sort: {key: null, dir: 1}, open: new Set(), name: '', forOther: false};
 
 function renderResults(opts = {}) {
@@ -1206,16 +1424,20 @@ function renderResults(opts = {}) {
       tile('Time taken', fmtMin(sc.minutes), `${scr.length} of ${nScr} cases completed` + (sc.timed < scr.length ? `; timed on ${sc.timed}.` : '.')));
     $('resScreenNote').textContent = sc.unclear ? `${sc.unclear} case${sc.unclear === 1 ? '' : 's'} with delivery unclear ${sc.unclear === 1 ? 'is' : 'are'} left out of the hit rate.` : '';
   }
+  /* players see the simpler view; the owner and editors also get Brier, base rates, the gauge, calibration and the comparison */
+  const full = editor;
+  const cr = callRows(forecasts, opts.forOther ? opts.history : state.history, answers, full && !!answers, opts.forOther ? opts.runs : practiceRun());
+  renderCalls(cr, full && cr.some(r => r.session === 'screening-1') ? 'screening-1' : undefined);
   const pc = summarise(pra);
   $('resPracticeWrap').hidden = res.forOther && !pra.length;
   const pg = $('resPracticeGauge'); pg.replaceChildren();
-  if (pc.brier !== null) pg.append(gauge(pc.brier, pc.baseBrier, true));
-  pg.hidden = pc.brier === null;
+  if (full && pc.brier !== null) pg.append(gauge(pc.brier, pc.baseBrier, true));
+  pg.hidden = !full || pc.brier === null;
   $('resPractice').textContent = !pra.length ? 'No Practice cases finished yet.' : [
     `${pra.length} of ${nPra} cases`,
     pc.known ? `same call as the funder on ${pc.agree} of ${pc.known}` : '',
     pc.fundedN ? `${pc.fundedHit} of ${pc.fundedN} you would fund delivered` : '',
-    pc.brier !== null ? `score ${fmtPts(P(pc.brier))} points` + (pc.baseBrier !== null ? ` (base rate ${fmtPts(P(pc.baseBrier))})` : '') : '',
+    pc.brier !== null ? `score ${fmtPts(P(pc.brier))} points` + (full && pc.baseBrier !== null ? ` (base rate ${fmtPts(P(pc.baseBrier))})` : '') : '',
     (() => { const sv = S.skillVsBase(pc.items, 'funded'); return sv.points === null ? '' : `predicting the experts ${fmtRound(sv.points)} points (not scored)`; })(),
     pc.minutes !== null ? fmtMin(pc.minutes) : ''
   ].filter(Boolean).join(' · ') + '.';
@@ -1232,13 +1454,14 @@ function renderResults(opts = {}) {
             el('div', 'You: Fund', 'h'), cell(d.fg, '✓ Good calls', 'st-yes'), cell(d.fb, '✕ Funded a miss', 'st-no'),
             el('div', 'You: Don’t fund', 'h'), cell(d.pg, '✕ Missed', 'st-no'), cell(d.pb, '✓ Good calls', 'st-yes'));
   $('x2Note').textContent = d.u ? `${d.u} case${d.u === 1 ? '' : 's'} with delivery unclear ${d.u === 1 ? 'is' : 'are'} left out.` : '';
+  $('calPanel').hidden = !full;
   calItems = chartRows.filter(r => r.out).map(r => ({p: r.p, outcomes: {delivered: r.out.delivered, follow_on: {value: null}}}));
   $('calCaption').textContent = `Based on your ${setName}. Each dot groups the cases where you gave a similar chance of delivery. On the dashed line is perfectly calibrated.`;
   $('calNote').textContent = 'Grey dots have fewer than 10 cases, so read them loosely.';
 
   /* Practice comparison with Claude and baselines (unchanged scoring) */
   const list = CASES.filter(c => !c.holdout && c.reveal && isDone(forecasts[c.id])).map(c => ({c, f: forecasts[c.id]}));
-  $('compareWrap').hidden = !list.length;
+  $('compareWrap').hidden = !full || !list.length;
   if (list.length) {
     const {base, rows: cmp} = evalRows(list, x => withFunded(x.c.reveal.outcomes, x.c.reveal.decision.funded), x => x.c.reveal.baselines);
     fillCompare($('bdRows'), cmp, $('bdMore'));
@@ -1255,7 +1478,8 @@ function renderResults(opts = {}) {
   $('resReport').hidden = !res.forOther;
   $('resReset').hidden = res.forOther || !res.rows.some(r => r.type === 'Practice');
   syncFilterButtons(); renderResultRows();
-  show('results'); drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'});
+  show('results'); drawTrend();
+  if (full) drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'});
 }
 
 function syncFilterButtons() {
@@ -1338,7 +1562,7 @@ function detailRow(r) {
   const mine = el('div');
   mine.append(el('h5', 'Your forecasts'), el('p', `Delivered: ${pct(r.p.delivered)} · Follow-on: ${pct(r.p.follow_on)}` + (r.f.revised ? ` (revised from ${pct(r.f.p.delivered)} and ${pct(r.f.p.follow_on)})` : '')));
   if (r.pf !== null) mine.append(el('p', `Chance the regrantors funded it: ${pct(r.pf)}` + (r.f.revised && hasFunded(r.f.p) && r.f.p.funded !== r.pf ? ` (revised from ${pct(r.f.p.funded)})` : '')
-    + (r.fundedPts !== null ? ` · ${fmtRound(r.fundedPts)} points against the base rate` : '')));
+    + (r.fundedPts !== null ? ` · ${fmtRound(r.fundedPts)} points` + (editor ? ' against the base rate' : '') : '')));
   if (r.f.rationale) mine.append(el('p', '“' + r.f.rationale + '”', 'small'));
   g.append(mine, part('Delivered within 12 months?', r.out && r.out.delivered), part('Follow-on funding within 18 months?', r.out && r.out.follow_on));
   td.append(g); tr.append(td);
@@ -1405,7 +1629,8 @@ async function renderReport() {
       const r = d.data(), fs = r.forecasts || {};
       const list = Object.keys(fs).filter(id => answers[id] && fs[id].mode === 'screening' && isDone(upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x))
         .map(id => ({id, a: answers[id], f: upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x}));
-      if (list.length) cands.push({name: r.display_name || 'Unnamed', list, forecasts: upgrade(JSON.parse(JSON.stringify(fs)))});
+      if (list.length) cands.push({name: r.display_name || 'Unnamed', list, forecasts: upgrade(JSON.parse(JSON.stringify(fs))),
+                                   history: r.history || [], runs: r.practice_runs || (r.practice_reset_at ? 2 : 1)});
     }
     rpData = cands; rpAnswers = answers;
     $('rpNote').textContent = cands.length
@@ -1487,7 +1712,7 @@ function reportDetail(i) {
   }
   fillCompare($('rpCompare'), cd.rows, $('rpMore'));
   $('rpDetail').hidden = false;
-  $('rpOpen').onclick = () => renderResults({forecasts: cd.forecasts, answers: rpAnswers, name: cd.name, forOther: true});
+  $('rpOpen').onclick = () => renderResults({forecasts: cd.forecasts, history: cd.history, runs: cd.runs, answers: rpAnswers, name: cd.name, forOther: true});
   $('rpCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(reportText(cd)); $('rpCopyNote').textContent = 'Copied. Paste it into an email or document.'; }
     catch (err) { $('rpCopyNote').textContent = 'Copying is blocked here; select the table above and copy it instead.'; }
@@ -1539,13 +1764,13 @@ $('startForm').addEventListener('submit', async e => {
   next();
 });
 
-for (const id of ['pFunded', 'pDelivered', 'pFollow', 'rationale', 'fundYes', 'fundNo', 'rFunded', 'rDelivered', 'rFollow']) $(id).addEventListener('input', () => { dirty = true; syncForm(); });
+for (const id of ['pFunded', 'pDelivered', 'pFollow', 'rationale', 'fundYes', 'fundNo', 'rFundYes', 'rFundNo', 'rFunded', 'rDelivered', 'rFollow']) $(id).addEventListener('input', () => { dirty = true; syncForm(); });
 
 $('decisionForm').addEventListener('submit', async e => {
   e.preventDefault();
   const c = cur, now = new Date().toISOString();
   state.forecasts[c.id] = {
-    case_id: c.id, mode: state.player.mode, stage: 'decided', fund: $('fundYes').checked,
+    case_id: c.id, mode: state.player.mode, session_id: sessionNow(state.player.mode), stage: 'decided', fund: $('fundYes').checked,
     p: {funded: $('pFunded').value / 100, delivered: $('pDelivered').value / 100, follow_on: $('pFollow').value / 100},
     rationale: $('rationale').value.slice(0, 300), names_hidden: state.player.namesHidden,
     revised: false, revised_p: null, sparring: '', opened_at: openedAt || now, created_at: now, updated_at: now
@@ -1560,6 +1785,7 @@ $('sparForm').addEventListener('submit', async e => {
   const c = cur, f = state.forecasts[c.id];
   const rp = {delivered: $('rDelivered').value / 100, follow_on: $('rFollow').value / 100};
   if (hasFunded(f.p)) rp.funded = $('rFunded').value / 100;
+  f.revised_fund = $('rFundYes').checked;  /* the final call; fund stays the first call */
   f.revised = rp.delivered !== f.p.delivered || rp.follow_on !== f.p.follow_on || (hasFunded(f.p) && rp.funded !== f.p.funded);
   f.revised_p = f.revised ? rp : null;
   f.stage = 'done'; f.updated_at = new Date().toISOString();
@@ -1596,7 +1822,8 @@ function upgrade(fs) {
 
 async function start(saved) {
   const s = (saved && saved.player) ? saved : local(true);
-  if (s && s.player) state = {player: s.player, forecasts: dropReset(upgrade(s.forecasts), s.practice_reset_at), practice_reset_at: s.practice_reset_at || null};
+  if (s && s.player) state = {player: s.player, forecasts: dropReset(upgrade(s.forecasts), s.practice_reset_at), practice_reset_at: s.practice_reset_at || null,
+                              practice_runs: s.practice_runs || null, history: s.history || []};
   try { CASES = await loadCases(); }
   catch (err) { $('startBtn').textContent = 'Could not load the cases. Reload the page.'; return; }
   $('startBtn').disabled = false;
@@ -1623,6 +1850,8 @@ async function connect() {
       /* the later of the two reset times wins, so an older copy cannot bring reset Practice answers back */
       const resetAt = [state.practice_reset_at, r.practice_reset_at].filter(Boolean).sort().pop() || null;
       state.practice_reset_at = resetAt;
+      state.history = mergeHistory(r.history, state.history);
+      state.practice_runs = Math.max(state.practice_runs || 0, r.practice_runs || 0) || null;
       state.forecasts = dropReset(Object.assign({}, upgrade(JSON.parse(JSON.stringify(r.forecasts || {}))), state.forecasts), resetAt);
       if (!state.player) state.player = {name: r.display_name, mode: r.mode, namesHidden: r.names_hidden, created_at: r.created_at};
       if (!$('start').hidden) renderStart();

@@ -136,8 +136,9 @@ test('practice run ends on the results screen with every case', async () => {
   check(rowsShown().length === 20, 'rows ' + rowsShown().length);
   check(/20 of 20 cases/.test($('resPractice').textContent), 'practice line: ' + $('resPractice').textContent);
   check(/0 of 10/.test($('resTiles').textContent), 'screening tiles: ' + $('resTiles').textContent);
-  check(D.querySelectorAll('#calSvg circle').length > 0, 'no calibration dots');
-  check(D.querySelector('#calSvg line[stroke-dasharray]'), 'no diagonal');
+  // players get the simpler view: their calls, no calibration chart (the owner keeps it)
+  check(vis('resCalls') && $('callRows').children.length === 20, 'calls section missing or incomplete');
+  check(!vis('calPanel'), 'calibration chart shown to a player');
   const cells = [...D.querySelectorAll('#resX2 b')].map(b => +b.textContent);
   const resolved = rowsShown().filter(tr => !/Unclear/.test(tr.children[6].textContent)).length;
   check(cells.reduce((a, b) => a + b, 0) === resolved, `2x2 sums to ${cells} vs ${resolved} resolved rows`);
@@ -371,7 +372,11 @@ test('screening hides the Reveal stage; gauges and practice summary', async () =
   await until(() => vis('transition'), 'transition');
   check($('trTrio').querySelectorAll('.tile').length === 3, 'three numbers');
   $('trResults').click(); await until(() => vis('results'), 'results');
-  check($('resPracticeGauge').querySelector('svg.gauge'), 'practice gauge');
+  check(!vis('resPracticeGauge') && !$('resPracticeGauge').querySelector('svg.gauge'), 'practice gauge shown to a player');
+  // the owner still gets it
+  await loadAsEditor(); await startAs('practice'); await playAll('practice');
+  await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');
+  check($('resPracticeGauge').querySelector('svg.gauge') && vis('calPanel') && D.querySelectorAll('#calSvg circle').length > 0 && D.querySelector('#calSvg line[stroke-dasharray]'), 'owner lost the gauge or calibration chart');
 });
 
 test('start screen: no saved-cases list; Your results and Reset practice still appear', async () => {
@@ -706,6 +711,129 @@ test('report works with answers loaded before funded existed', async () => {
   check(!errors.length, errors.join(' | '));
 });
 
+/* the simpler results screen: your calls, sessions and the score-over-time chart */
+async function playCall(first, final, pf = 50, rf = null) {
+  await until(() => vis('decisionForm'), 'decision form');
+  $(first ? 'fundYes' : 'fundNo').click(); $(first ? 'fundYes' : 'fundNo').dispatchEvent(new W.Event('input', {bubbles: true}));
+  setRange('pFunded', pf); $('saveBtn').click();
+  await until(() => vis('sparForm'), 'sparring form'); await until(() => $('sparWait').hidden, 'sparring to give up');
+  if (final !== first) { $(final ? 'rFundYes' : 'rFundNo').click(); $(final ? 'rFundYes' : 'rFundNo').dispatchEvent(new W.Event('input', {bubbles: true})); }
+  if (rf !== null) setRange('rFunded', rf);
+  $('sparBtn').click();
+  await until(() => vis('revealView') || vis('decisionForm') || vis('transition') || vis('results'), 'after case');
+  if (vis('revealView')) { $('nextBtn').click(); await until(() => !vis('revealView'), 'next case'); }
+}
+test('final call: changed on the sparring step, saved as revised_fund; cards, sentence and table', async () => {
+  const data = await caseData(), pr = data.filter(c => !c.holdout);
+  await load(); await startAs('practice');
+  await until(() => vis('decisionForm'), 'decision');
+  // case 1: first Fund, then Don't fund after sparring
+  $('fundYes').click(); $('fundYes').dispatchEvent(new W.Event('input', {bubbles: true})); $('saveBtn').click();
+  await until(() => vis('sparForm'), 'spar'); await until(() => $('sparWait').hidden, 'spar wait');
+  check($('rFundYes').checked && /Your first call: Fund/.test($('wasFund').textContent), 'final call not preset to the first call');
+  $('rFundNo').click(); $('rFundNo').dispatchEvent(new W.Event('input', {bubbles: true}));
+  check($('sparBtn').textContent === 'Save revised forecasts', 'button ' + $('sparBtn').textContent);
+  $('sparBtn').click(); await until(() => vis('revealView'), 'reveal');
+  const f = stored().forecasts[pr[0].id];
+  check(f.fund === true && f.revised_fund === false && f.session_id === 'practice-1', 'stored ' + JSON.stringify({fund: f.fund, revised_fund: f.revised_fund, session: f.session_id}));
+  check(/after sparring; your first call was Fund/.test($('rvVerdict').textContent), 'verdict ' + $('rvVerdict').textContent);
+  $('nextBtn').click();
+  // case 2: kept
+  await playCall(true, true);
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  $('boardBtn').click(); await until(() => vis('results') && vis('resCalls'), 'results');
+  const cards = [...$('callCards').children].map(c => c.querySelector('.k').textContent + '|' + c.querySelector('.v').textContent);
+  const m = (call, i) => call === pr[i].reveal.decision.funded ? 1 : 0;
+  check(cards[0] === `Your first calls|${m(true, 0) + m(true, 1)} of 2` && cards[1] === `After sparring|${m(false, 0) + m(true, 1)} of 2` &&
+        cards[2] === `Funding everything|${m(true, 0) + m(true, 1)} of 2`, 'cards ' + cards);
+  const better = m(false, 0) > m(true, 0) ? 1 : 0;
+  check($('callSentence').textContent === `Sparring changed your mind 1 time: ${better} for the better, ${1 - better} for the worse.`, 'sentence ' + $('callSentence').textContent);
+  const rows = [...$('callRows').children];
+  check(rows.length === 2 && rows[0].children[3].classList.contains('changed') && !rows[1].children[3].classList.contains('changed'), 'changed cell not highlighted');
+  check(/Don.t fund/.test(rows[0].children[3].textContent) && /[✓✕]/.test(rows[0].children[3].textContent) && rows[0].children[3].querySelector('.sr-only'), 'call cell');
+  check(/Highlighted/.test($('callLegend').textContent), 'legend');
+  check(!errors.length, errors.join(' | '));
+});
+test('old records without revised_fund or session_id load; a reset starts session 2 and keeps session 1', async () => {
+  await load();
+  const data = await caseData(), pr = data.filter(c => !c.holdout), now = new Date(Date.now() - 86400000).toISOString();
+  const fs = {};
+  pr.slice(0, 3).forEach((c, i) => { fs[c.id] = {case_id: c.id, mode: 'practice', stage: 'done', fund: i !== 1, p: {funded: [.8, .3, .6][i], delivered: .5, follow_on: .5},
+    rationale: '', revised: false, revised_p: null, sparring: '', opened_at: now, created_at: now, updated_at: now}; });
+  W.localStorage.setItem('gfs:v1', JSON.stringify({player: {name: 'old', mode: 'practice', namesHidden: true, created_at: now}, forecasts: fs, practice_reset_at: null}));
+  await load('', true);
+  $('boardBtn').click(); await until(() => vis('results') && vis('resCalls'), 'results');
+  check(/^Session 1/.test($('callsLead').textContent) && $('callRows').children.length === 3, 'lead ' + $('callsLead').textContent);
+  check(/Sparring didn.t change any of your calls\./.test($('callSentence').textContent), 'sentence ' + $('callSentence').textContent);
+  // reset: session 1 is kept for the chart, the next answers are session 2
+  $('resReset').click(); $('dlgOk').click();
+  await until(() => vis('decisionForm') && $('progressLabel').textContent === 'Case 1 of 20', 'first practice case');
+  check(stored().history.length === 3 && stored().history.every(h => h.session_id === 'practice-1'), 'history ' + JSON.stringify(stored().history));
+  await playCall(true, true, 70); await playCall(false, false, 20);
+  check(Object.values(stored().forecasts).every(f => f.session_id === 'practice-2'), 'new answers not in session 2');
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  $('boardBtn').click(); await until(() => vis('results') && vis('resCalls'), 'results');
+  check(/^Session 2/.test($('callsLead').textContent) && $('callRows').children.length === 2, 'focus is not the latest session: ' + $('callsLead').textContent);
+  check($('trendRows').children.length === 2, 'fallback table rows ' + $('trendRows').children.length);
+  // under 3 sessions: two bars and the caption
+  check(!vis('trendSvg') && vis('trendBars') && D.querySelectorAll('#trendBars .prow').length === 2, 'bars instead of the line');
+  check(/Play more sessions to see your trend\./.test($('trendCaption').textContent), 'caption ' + $('trendCaption').textContent);
+  check(/Guessing the funding rate/.test($('trendBars').textContent) && $('trendBars').getAttribute('aria-label'), 'bars label');
+  check(!errors.length, errors.join(' | '));
+});
+async function seedTrend() {
+  await load();
+  const data = await caseData(), pr = data.filter(c => !c.holdout);
+  const day = d => new Date(Date.UTC(2026, 11, d)).toISOString(), hist = [], fs = {};
+  const entry = (c, sess, d, pf, rf) => ({case_id: c.id, mode: 'practice', session_id: sess, stage: 'done', fund: true, revised_fund: true,
+    p: {funded: pf, delivered: .5, follow_on: .5}, revised: rf !== pf, revised_p: rf !== pf ? {funded: rf, delivered: .5, follow_on: .5} : null, opened_at: day(d), updated_at: day(d)});
+  const want = c => c.reveal.decision.funded;
+  pr.forEach((c, i) => { hist.push(entry(c, 'practice-1', 1, .5, want(c) ? .6 : .4)); hist.push(entry(c, 'practice-2', 3, want(c) ? .6 : .4, want(c) ? .8 : .2)); });
+  pr.slice(0, 6).forEach(c => { fs[c.id] = Object.assign(entry(c, 'practice-3', 5, want(c) ? .7 : .3, want(c) ? .9 : .1), {rationale: '', sparring: '', created_at: day(5)}); });
+  W.localStorage.setItem('gfs:v1', JSON.stringify({player: {name: 'trend', mode: 'practice', namesHidden: true, created_at: day(1)}, forecasts: fs,
+    history: hist, practice_runs: 3, practice_reset_at: day(4)}));
+  await load('', true);
+  $('boardBtn').click(); await until(() => vis('results') && vis('trendSvg'), 'line chart');
+}
+test('three sessions draw the line chart with markers, reference line, tooltip and a text fallback', async () => {
+  await seedTrend();
+  const svg = $('trendSvg');
+  check(svg.getAttribute('aria-label') && /Line chart/.test(svg.getAttribute('aria-label')), 'aria-label');
+  check(svg.querySelectorAll('circle.mark-first').length === 3 && svg.querySelectorAll('rect.mark-final').length === 3, 'markers');
+  check(svg.querySelector('polyline.series-first').getAttribute('stroke-dasharray') !== 'none' && svg.querySelector('polyline.series-final'), 'lines');
+  check([...svg.querySelectorAll('line')].some(l => l.getAttribute('stroke-dasharray') === '6 4') && /Guessing the funding rate/.test(svg.textContent), 'reference line at 0');
+  check($('trendRows').children.length === 3 && D.querySelector('#trendTable').classList.contains('sr-only'), 'text fallback');
+  check(/Sparring raised your score by \d+ points? on average\./.test($('trendCaption').textContent), 'caption ' + $('trendCaption').textContent);
+  const hit = svg.querySelectorAll('.hit')[1];
+  hit.dispatchEvent(new W.FocusEvent('focus'));
+  check(!$('trendTip').hidden && /Session 2/.test($('trendTip').textContent) && /Before sparring [+−]?\d+ · After sparring [+−]?\d+/.test($('trendTip').textContent) && /\d+ of 20 same call/.test($('trendTip').textContent), 'tooltip ' + $('trendTip').textContent);
+  hit.dispatchEvent(new W.FocusEvent('blur'));
+  check($('trendTip').hidden, 'tooltip stays open');
+  check(!errors.length, errors.join(' | '));
+});
+test('players see no statistics; the owner still does', async () => {
+  await load(); await startAs('practice'); await playAll('practice');
+  await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');
+  const words = /Brier|calibration|base rate|pairwise|slope/i;
+  const seen = $('results').innerText;
+  check(!words.test(seen), 'player sees: ' + (seen.match(words) || [])[0]);
+  check(!vis('compareWrap') && !vis('calPanel') && !vis('resPracticeGauge'), 'owner-only parts shown to a player');
+  check(vis('resCalls') && vis('trendWrap'), 'calls section missing for a player');
+  await loadAsEditor(); await startAs('practice'); await playAll('practice');
+  await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');
+  $('compareWrap').open = true;
+  check(/Brier/.test($('results').innerText) && /base rate/i.test($('results').innerText) && vis('calPanel'), 'owner lost the statistics');
+  check(!errors.length, errors.join(' | '));
+});
+test('a candidate’s Screening view shows no outcomes and no calls section', async () => {
+  await load(); await startAs('screening'); await playAll('screening');
+  await until(() => vis('results'), 'results');
+  check(!vis('resCalls'), 'calls section shown with hidden outcomes');
+  const seen = $('results').innerText.replace(/Chance they funded it/g, ''), hit = seen.match(/.{0,40}\b(Funded|Not funded)\b(?! a miss).{0,40}/);
+  check(!hit, 'an outcome is visible: ' + (hit && hit[0]));
+  check(!errors.length, errors.join(' | '));
+});
+
 /* run */
 const SHOTS = {
   results: async () => { await load(); await startAs('practice'); await playAll('practice'); await until(() => vis('transition'), 't'); $('trResults').click(); await until(() => vis('results'), 'r'); },
@@ -719,7 +847,9 @@ const SHOTS = {
   resultsCompare: async () => { await SHOTS.results(); $('compareWrap').open = true; $('bdMoreWrap').open = true; },
   revealOpen: async () => { await SHOTS.reveal(); $('rvMore').open = true; },
   revealRevised: async () => { await load(); await startAs('practice'); await toReveal(true, 50, 50, [0, 100]); await sleep(900); },
-  start: async () => { await load(); }
+  start: async () => { await load(); },
+  trend: async () => { await seedTrend(); },
+  calls: async () => { await load(); await startAs('practice'); await playCall(true, false, 30, 60); await playCall(false, false, 20); await playCall(true, true, 80); $('exitBtn').click(); await until(() => vis('start'), 's'); $('boardBtn').click(); await until(() => vis('results'), 'r'); }
 };
 if (document.currentScript && /noauto/.test(document.currentScript.src)) {
   const name = new URLSearchParams(location.search).get('screen');

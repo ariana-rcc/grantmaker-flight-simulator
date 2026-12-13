@@ -197,6 +197,49 @@ var Scoring = (function () {
     return prior + (n / (n + k)) * (score - prior);
   }
 
-  return {QS: QS, brier: brier, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile,
+  /* Everything the player's results screen shows about calls, from stored records (the UI only renders it).
+     rows: [{id, title, session, sessionLabel, first: bool (the Fund button), final: bool (after sparring; missing = first),
+             decision: bool (the regrantors funded it), p: number|null (chance they funded it), pRev: number|null (revised)}],
+     in session order. focus: the session the cards and table describe (default: the last one).
+     Per session, score = skillVsBase points for p (before sparring) and for pRev, falling back to p (after sparring),
+     rounded to an integer at the end; null when there is no score (no forecasts, or every outcome the same). */
+  function summary(rows, focus) {
+    var order = [], by = {}, label = {};
+    (rows || []).forEach(function (r) {
+      if (!by[r.session]) { by[r.session] = []; order.push(r.session); label[r.session] = r.sessionLabel || String(r.session); }
+      by[r.session].push(r);
+    });
+    var finalOf = function (r) { return typeof r.final === 'boolean' ? r.final : r.first; };
+    var pFinal = function (r) { return typeof r.pRev === 'number' ? r.pRev : r.p; };
+    var round = function (x) { if (x === null) return null; var v = Math.round(x); return v === 0 ? 0 : v; };
+    var score = function (rs, getP) {
+      return round(skillVsBase(rs.map(function (r) {
+        var p = getP(r); return {p: {funded: typeof p === 'number' ? p : undefined}, outcomes: {funded: {value: r.decision}}};
+      }), 'funded').points);
+    };
+    var count = function (rs, getCall) {
+      return {matched: rs.filter(function (r) { return getCall(r) === r.decision; }).length, n: rs.length};
+    };
+    var first = function (r) { return r.first; };
+    var sessions = order.map(function (id) {
+      var rs = by[id];
+      return {id: id, label: label[id], n: rs.length,
+              first: Object.assign({score: score(rs, function (r) { return r.p; })}, count(rs, first)),
+              final: Object.assign({score: score(rs, pFinal)}, count(rs, finalOf))};
+    });
+    var f = by[focus] ? focus : order[order.length - 1], fr = f === undefined ? [] : by[f];
+    var changed = {n: 0, better: 0, worse: 0};
+    var out = fr.map(function (r) {
+      var fin = finalOf(r), ch = fin !== r.first;
+      if (ch) { changed.n++; if (fin === r.decision) changed.better++; else changed.worse++; }
+      return {id: r.id, title: r.title, decision: r.decision, first: r.first, final: fin, changed: ch,
+              firstMatched: r.first === r.decision, finalMatched: fin === r.decision};
+    });
+    return {focus: f === undefined ? null : f, focusLabel: f === undefined ? null : label[f],
+            first: count(fr, first), final: count(fr, finalOf),
+            fundAll: count(fr, function () { return true; }), changed: changed, rows: out, sessions: sessions};
+  }
+
+  return {QS: QS, brier: brier, summary: summary, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile,
           skillVsBase: skillVsBase, auc: auc, bias: bias, calibrationFit: calibrationFit, murphy: murphy, shrink: shrink, SHRINK_K: SHRINK_K};
 })();

@@ -123,5 +123,47 @@ close('shrink(40, 30, 0) = 30', Scoring.shrink(40, 30, 0), 30);
 close('shrink(null, 10, 0) = null', Scoring.shrink(null, 10, 0), null);
 close('SHRINK_K is 10', Scoring.SHRINK_K, 10);
 
+
+// summary(): the player's results screen, from stored records
+//   Session s1: four cases, decisions F F N F (F = funded).
+//     first calls  fund fund fund pass -> matches 1 1 0 0 = 2 of 4
+//     final calls  fund pass pass fund -> matches 1 0 1 1 = 3 of 4
+//   Session s2: two old records with no final call and no funded forecast.
+const R = (id, session, first, final, decision, p, pRev) => ({id, title: 'T' + id, session, sessionLabel: 'Session ' + session.slice(1), first, final, decision, p, pRev});
+const rowsS = [
+  R(1, 's1', true, true, true, .8, null),     // kept Fund, funded: matched both times
+  R(2, 's1', true, false, true, .6, .4),      // Fund -> Pass, funded: worse
+  R(3, 's1', true, false, false, .7, .3),     // Fund -> Pass, not funded: better
+  R(4, 's1', false, true, true, .2, .6),      // Pass -> Fund, funded: better
+  R(5, 's2', true, undefined, true, null, null),   // old record: no final call, no funded forecast
+  R(6, 's2', false, undefined, true, null, null),
+];
+const sm = Scoring.summary(rowsS, 's1');
+close('summary: focus', sm.focus, 's1');
+close('summary: first calls matched', sm.first.matched, 2);
+close('summary: first calls n', sm.first.n, 4);
+close('summary: after sparring matched', sm.final.matched, 3);
+close('summary: funding everything matches the funded cases', sm.fundAll.matched, 3);
+close('summary: changed mind', sm.changed.n, 3);
+close('summary: better', sm.changed.better, 2);
+close('summary: worse', sm.changed.worse, 1);
+close('summary: rows in the focus session', sm.rows.length, 4);
+close('summary: changed flag on a row', sm.rows[1].changed && !sm.rows[0].changed, true);
+close('summary: two sessions', sm.sessions.length, 2);
+//   s1 before sparring: p = .8 .6 .7 .2, y = 1 1 0 1 -> r = .75, base .1875,
+//     Brier = (.04 + .16 + .49 + .64) / 4 = .3325 -> 100 x (1 - .3325 / .1875) = -77.33 -> -77
+//   s1 after sparring: p = .8 .4 .3 .6 -> Brier = (.04 + .36 + .09 + .16) / 4 = .1625 -> 100 x (1 - .1625 / .1875) = 13.33 -> 13
+close('summary: session score before sparring', sm.sessions[0].first.score, -77);
+close('summary: session score after sparring', sm.sessions[0].final.score, 13);
+close('summary: session matched after sparring', sm.sessions[0].final.matched, 3);
+close('summary: session label', sm.sessions[0].label, 'Session 1');
+//   s2: no funded forecasts, and every outcome the same -> no score; a missing final call counts as the first call
+close('summary: no score without forecasts', sm.sessions[1].first.score, null);
+close('summary: missing final = first', Scoring.summary(rowsS).final.matched, 1);
+close('summary: default focus is the last session', Scoring.summary(rowsS).focus, 's2');
+close('summary: all outcomes equal -> score null', Scoring.summary([R(1, 's1', true, true, true, .9, null), R(2, 's1', true, true, true, .4, null)]).sessions[0].first.score, null);
+close('summary: no rows', Scoring.summary([]).first.n, 0);
+close('summary: no rows, no focus', Scoring.summary([]).focus, null);
+
 const failed = results.filter(r => r.startsWith('FAIL')).length;
 results.join('\n') + `\n\n${results.length - failed} passed, ${failed} failed`;
