@@ -143,7 +143,6 @@ close('summary: focus', sm.focus, 's1');
 close('summary: first calls matched', sm.first.matched, 2);
 close('summary: first calls n', sm.first.n, 4);
 close('summary: after sparring matched', sm.final.matched, 3);
-close('summary: funding everything matches the funded cases', sm.fundAll.matched, 3);
 close('summary: changed mind', sm.changed.n, 3);
 close('summary: better', sm.changed.better, 2);
 close('summary: worse', sm.changed.worse, 1);

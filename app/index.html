@@ -237,10 +237,6 @@ tr.you td{font-weight:var(--w-bold)}
 .callcard .cbar{height:6px;border-radius:3px;background:var(--subtle);margin-top:var(--s1);overflow:hidden}
 .callcard .cbar span{display:block;height:100%;background:var(--blue)}
 .callcard.first .cbar span{background:var(--text-2)}
-.callcard.ref{background:var(--subtle);box-shadow:none}
-.callcard.ref .v{color:var(--text-2)}
-.callcard.ref .cbar{background:var(--border)}
-.callcard.ref .cbar span{background:var(--text-2);opacity:.55}
 #callTable td.call .ic{display:inline-block;width:1.2em;font-weight:var(--w-bold)}
 #callTable td.call.ok .ic{color:var(--pos)}#callTable td.call.no .ic{color:var(--neg)}
 #callTable td.changed,.changed-key{background:color-mix(in srgb,var(--blue) 12%,transparent);box-shadow:inset 3px 0 0 var(--blue)}
@@ -274,15 +270,10 @@ tr.you td{font-weight:var(--w-bold)}
 .gauge{display:block;width:100%;max-width:220px;height:auto;margin:var(--s1) auto 0}
 .gauge-legend{display:flex;flex-wrap:wrap;gap:4px var(--s1);justify-content:center;font-size:var(--fs-sm);color:var(--text-2);margin-top:4px}
 .gauge-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--k)}
-.practice-line{border-left:4px solid var(--practice)}
-.practice-line .row{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);align-items:center}
-.practice-line .gauge{max-width:140px;margin:0}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
 @media(max-width:560px){.trio{grid-template-columns:minmax(0,1fr)}}
 .trio .tile .v{font-size:var(--fs-h2)}
 .tile p{margin:0;font-size:var(--fs-sm);color:var(--text-2)}
-.practice-line{margin-top:var(--s3);padding:var(--s2);background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius)}
-.practice-line h4{font-size:var(--fs-sm);margin:0 0 4px}
 .toolbar{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);align-items:center;justify-content:space-between;margin-top:var(--s2)}
 .filters{display:flex;flex-wrap:wrap;gap:var(--s1)}
 .chip{min-height:36px;padding:4px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);font-size:var(--fs-sm)}
@@ -516,11 +507,6 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
         <thead><tr><th>Session</th><th>Before sparring</th><th>After sparring</th><th>Same call as the regrantors</th></tr></thead><tbody id="trendRows"></tbody></table>
     </div>
   </section>
-
-  <div class="practice-line" id="resPracticeWrap">
-    <h4>Practice results (not scored)</h4>
-    <div class="row"><div id="resPracticeGauge"></div><p class="small mb0" id="resPractice"></p></div>
-  </div>
 
   <div class="charts mt4">
     <div class="panel">
@@ -1297,8 +1283,7 @@ function renderCalls(rows, focus) {
     return d;
   };
   $('callCards').replaceChildren(card('first', 'Your first calls', sm.first, 'same call as the regrantors'),
-    card('final', 'After sparring', sm.final, 'same call as the regrantors'),
-    card('ref', 'Funding everything', sm.fundAll, 'what saying Fund every time would match'));
+    card('final', 'After sparring', sm.final, 'same call as the regrantors'));
   const ch = sm.changed;
   $('callSentence').textContent = ch.n ? `Sparring changed your mind ${ch.n} time${ch.n === 1 ? '' : 's'}: ${ch.better} for the better, ${ch.worse} for the worse.`
     : 'Sparring didn’t change any of your calls.';
@@ -1428,19 +1413,6 @@ function renderResults(opts = {}) {
   const full = editor;
   const cr = callRows(forecasts, opts.forOther ? opts.history : state.history, answers, full && !!answers, opts.forOther ? opts.runs : practiceRun());
   renderCalls(cr, full && cr.some(r => r.session === 'screening-1') ? 'screening-1' : undefined);
-  const pc = summarise(pra);
-  $('resPracticeWrap').hidden = res.forOther && !pra.length;
-  const pg = $('resPracticeGauge'); pg.replaceChildren();
-  if (full && pc.brier !== null) pg.append(gauge(pc.brier, pc.baseBrier, true));
-  pg.hidden = !full || pc.brier === null;
-  $('resPractice').textContent = !pra.length ? 'No Practice cases finished yet.' : [
-    `${pra.length} of ${nPra} cases`,
-    pc.known ? `same call as the funder on ${pc.agree} of ${pc.known}` : '',
-    pc.fundedN ? `${pc.fundedHit} of ${pc.fundedN} you would fund delivered` : '',
-    pc.brier !== null ? `score ${fmtPts(P(pc.brier))} points` + (full && pc.baseBrier !== null ? ` (base rate ${fmtPts(P(pc.baseBrier))})` : '') : '',
-    (() => { const sv = S.skillVsBase(pc.items, 'funded'); return sv.points === null ? '' : `predicting the experts ${fmtRound(sv.points)} points (not scored)`; })(),
-    pc.minutes !== null ? fmtMin(pc.minutes) : ''
-  ].filter(Boolean).join(' · ') + '.';
 
   /* c) charts: Screening when its outcomes are known here, else Practice */
   const chartRows = sc.known ? scr.filter(r => !r.hidden) : pra;

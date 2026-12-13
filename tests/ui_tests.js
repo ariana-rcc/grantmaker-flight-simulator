@@ -134,7 +134,7 @@ test('practice run ends on the results screen with every case', async () => {
   $('trResults').click();
   await until(() => vis('results'), 'results screen');
   check(rowsShown().length === 20, 'rows ' + rowsShown().length);
-  check(/20 of 20 cases/.test($('resPractice').textContent), 'practice line: ' + $('resPractice').textContent);
+  check(/20 of 20 Practice cases/.test($('resLead').textContent), 'lead: ' + $('resLead').textContent);
   check(/0 of 10/.test($('resTiles').textContent), 'screening tiles: ' + $('resTiles').textContent);
   // players get the simpler view: their calls, no calibration chart (the owner keeps it)
   check(vis('resCalls') && $('callRows').children.length === 20, 'calls section missing or incomplete');
@@ -212,7 +212,7 @@ test('an editor sees Screening scores, Practice kept separate', async () => {
   check(/Score \(points\)/.test(t) && /answering 50%/.test(t) && /Hit rate/.test(t) && /Time taken/.test(t), 'tiles: ' + t);
   check(/Brier 0\.\d\d/.test(t), 'Brier no longer shown as the secondary number: ' + t);
   check(/amount not available/.test($('resRows').textContent), 'amount should be Not available for Screening');
-  check(/No Practice cases finished/.test($('resPractice').textContent), 'practice line mixes in');
+  check(/0 of 20 Practice cases/.test($('resLead').textContent), 'practice mixes in: ' + $('resLead').textContent);
   check(!errors.length, errors.join(' | '));
 });
 
@@ -250,7 +250,7 @@ test('reset practice from the results screen keeps the Screening score', async (
   await loadAsEditor(); await startAs('screening'); await playAll('screening');
   await until(() => /Agreement/.test($('resTiles').textContent), 'screening tiles');
   await toStart(); await startAs('practice'); await playAll('practice');
-  await until(() => vis('results') && /20 of 20/.test($('resPractice').textContent), 'results with practice');
+  await until(() => vis('results') && /20 of 20 Practice/.test($('resLead').textContent), 'results with practice');
   await until(() => /Agreement/.test($('resTiles').textContent), 'screening tiles');
   const tiles = $('resTiles').textContent;
   check(vis('resReset') && vis('resHome'), 'Reset practice is not next to Back to start');
@@ -334,7 +334,7 @@ test('transition between Practice and Screening', async () => {
 });
 test('results headers and wording are consistent', async () => {
   const html = await (await fetch('/app/index.html')).text();
-  check(html.includes('Screening results (your score)') && html.includes('Practice results (not scored)'), 'results headers');
+  check(html.includes('Screening results (your score)') && !html.includes('Practice results (not scored)'), 'results headers');
   const visible = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<meta[^>]*>/g, '').replace(/<[^>]+>/g, ' ');
   const bad = visible.match(/\b(quiz|round|scoreboard)\b/gi);
   check(!bad, 'other terms: ' + bad);
@@ -372,11 +372,11 @@ test('screening hides the Reveal stage; gauges and practice summary', async () =
   await until(() => vis('transition'), 'transition');
   check($('trTrio').querySelectorAll('.tile').length === 3, 'three numbers');
   $('trResults').click(); await until(() => vis('results'), 'results');
-  check(!vis('resPracticeGauge') && !$('resPracticeGauge').querySelector('svg.gauge'), 'practice gauge shown to a player');
+  check(!$('resPracticeWrap') && !$('resPracticeGauge'), 'the Practice results line is back');
   // the owner still gets it
   await loadAsEditor(); await startAs('practice'); await playAll('practice');
   await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');
-  check($('resPracticeGauge').querySelector('svg.gauge') && vis('calPanel') && D.querySelectorAll('#calSvg circle').length > 0 && D.querySelector('#calSvg line[stroke-dasharray]'), 'owner lost the gauge or calibration chart');
+  check(vis('calPanel') && D.querySelectorAll('#calSvg circle').length > 0 && D.querySelector('#calSvg line[stroke-dasharray]'), 'owner lost the calibration chart');
 });
 
 test('start screen: no saved-cases list; Your results and Reset practice still appear', async () => {
@@ -396,7 +396,7 @@ test('start screen: no saved-cases list; Your results and Reset practice still a
 
 /* results read from summary to detail, with the buttons at the top */
 function checkResultsOrder(where) {
-  const seq = [$('resActions'), $('resPracticeWrap'), D.querySelector('#results .charts'), $('resTiles'), $('compareWrap'),
+  const seq = [$('resActions'), $('resCalls'), D.querySelector('#results .charts'), $('resTiles'), $('compareWrap'),
                D.querySelector('#results .filters'), $('csvBtn'), $('resTable')];
   check(seq.every(Boolean), where + ': a part is missing');
   for (let i = 1; i < seq.length; i++) check(seq[i - 1].compareDocumentPosition(seq[i]) & 4, `${where}: part ${i} is out of order`);
@@ -404,7 +404,7 @@ function checkResultsOrder(where) {
   const last = [...$('results').querySelector('.wrap').children].filter(n => !n.hidden && n.getClientRects().length).pop();
   check(last === $('resTableNote'), where + ': the case table is not last (' + (last && (last.id || last.className)) + ')');
   check(vis('resHome') && $('resHome').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top, where + ': Back to start is not at the top');
-  check($('resPracticeWrap').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top && D.querySelector('#results .charts').getBoundingClientRect().bottom <= $('resTiles').getBoundingClientRect().top, where + ': Screening results are not under the Practice line and the 2x2 chart');
+  check(D.querySelector('#results .charts').getBoundingClientRect().bottom <= $('resTiles').getBoundingClientRect().top, where + ': Screening results are not under the 2x2 chart');
 }
 test('results page: summary first, case table last, buttons on top', async () => {
   await loadAsEditor(); await startAs('practice'); await playAll('practice');
@@ -537,7 +537,6 @@ test('results and report show points; word count only under More baselines', asy
   check(/Your score \(points\)/.test($('trTrio').textContent) && /points/.test($('trTrio').textContent), 'transition tiles: ' + $('trTrio').textContent);
   $('trScreening').click(); await until(() => vis('decisionForm'), 'first screening case'); await playAll('screening');
   await until(() => vis('results') && /Score \(points\)/.test($('resTiles').textContent), 'results');
-  check(/score [+\u22120-9]+ points/.test($('resPractice').textContent), 'practice line: ' + $('resPractice').textContent);
   const main = [...$('bdRows').children].map(tr => tr.children[0].textContent);
   check(main.includes('You') && main.includes('Regrantors') && main.includes('Base rate') && main.some(n => /^Claude/.test(n)), 'main rows: ' + main);
   check(!main.includes('Word count'), 'word count in the main comparison');
@@ -654,7 +653,6 @@ test('an old record without funded loads, plays and shows results without errors
   $('exitBtn').click(); await until(() => vis('start'), 'start');
   $('boardBtn').click(); await until(() => vis('results') && rowsShown().length === 4, 'results');
   check(rowsShown().every(tr => /Not given/.test(tr.children[8].textContent)), 'funded column: ' + rowsShown().map(tr => tr.children[8].textContent));
-  check(!/predicting the experts/.test($('resPractice').textContent), 'practice line scores missing forecasts: ' + $('resPractice').textContent);
   let csv = null; const orig = W.URL.createObjectURL;
   W.URL.createObjectURL = b => { b.text().then(t => { csv = t; }); return 'blob:x'; };
   $('csvBtn').click(); W.URL.createObjectURL = orig;
@@ -745,8 +743,8 @@ test('final call: changed on the sparring step, saved as revised_fund; cards, se
   $('boardBtn').click(); await until(() => vis('results') && vis('resCalls'), 'results');
   const cards = [...$('callCards').children].map(c => c.querySelector('.k').textContent + '|' + c.querySelector('.v').textContent);
   const m = (call, i) => call === pr[i].reveal.decision.funded ? 1 : 0;
-  check(cards[0] === `Your first calls|${m(true, 0) + m(true, 1)} of 2` && cards[1] === `After sparring|${m(false, 0) + m(true, 1)} of 2` &&
-        cards[2] === `Funding everything|${m(true, 0) + m(true, 1)} of 2`, 'cards ' + cards);
+  check(cards.length === 2 && cards[0] === `Your first calls|${m(true, 0) + m(true, 1)} of 2` && cards[1] === `After sparring|${m(false, 0) + m(true, 1)} of 2`, 'cards ' + cards);
+  check(!/Funding everything/.test($('results').textContent), 'the funding-everything card is back');
   const better = m(false, 0) > m(true, 0) ? 1 : 0;
   check($('callSentence').textContent === `Sparring changed your mind 1 time: ${better} for the better, ${1 - better} for the worse.`, 'sentence ' + $('callSentence').textContent);
   const rows = [...$('callRows').children];
@@ -818,7 +816,7 @@ test('players see no statistics; the owner still does', async () => {
   const words = /Brier|calibration|base rate|pairwise|slope/i;
   const seen = $('results').innerText;
   check(!words.test(seen), 'player sees: ' + (seen.match(words) || [])[0]);
-  check(!vis('compareWrap') && !vis('calPanel') && !vis('resPracticeGauge'), 'owner-only parts shown to a player');
+  check(!vis('compareWrap') && !vis('calPanel'), 'owner-only parts shown to a player');
   check(vis('resCalls') && vis('trendWrap'), 'calls section missing for a player');
   await loadAsEditor(); await startAs('practice'); await playAll('practice');
   await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');

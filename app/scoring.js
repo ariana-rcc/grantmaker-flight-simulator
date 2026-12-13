@@ -237,7 +237,7 @@ var Scoring = (function () {
     });
     return {focus: f === undefined ? null : f, focusLabel: f === undefined ? null : label[f],
             first: count(fr, first), final: count(fr, finalOf),
-            fundAll: count(fr, function () { return true; }), changed: changed, rows: out, sessions: sessions};
+            changed: changed, rows: out, sessions: sessions};
   }
 
   return {QS: QS, brier: brier, summary: summary, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile,
