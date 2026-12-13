@@ -8,6 +8,7 @@ and every queued case hand-checked. Always prints proxy accuracy on hand-checked
 Stdlib only: implements the JSON Schema keywords case.schema.json uses.
 """
 import argparse
+import csv
 import json
 import re
 import sys
@@ -62,6 +63,10 @@ def main():
     schema = json.load(open(ROOT / "data" / "case.schema.json"))
     cases = json.load(open(ROOT / "data" / "cases.json"))
     errors, warnings = [], []
+    # hindsight_review.csv: cases a person compared with an archive and found clean (hindsight_signs_in_text = no)
+    review = next((f for f in (ROOT / "hindsight_review.csv", ROOT / "data" / "hindsight_review.csv") if f.exists()), None)
+    cleared = {r["case_id"].strip() for r in csv.DictReader(open(review))
+               if r.get("hindsight_signs_in_text", "").strip().lower() == "no"} if review else set()
 
     for c in cases:
         check(c, schema, schema, c.get("id", "?"), errors)
@@ -73,7 +78,7 @@ def main():
         for key, o in c["outcomes"].items():
             if o["source"] == "verified" and o["value"] is not None and not o["evidence"]:
                 errors.append(f"{c['id']}.{key}: verified answer has no evidence URL")
-        if c["text_flags"]:
+        if c["text_flags"] and c["id"] not in cleared:
             warnings.append(f"{c['id']}: " + "; ".join(c["text_flags"]))
 
     holdout = sum(c["holdout"] for c in cases)
@@ -121,6 +126,8 @@ def main():
         else:
             print(f"  {key:10} no hand-checked answers yet")
 
+    if cleared:
+        print(f"\nhindsight: {len(cleared)} flagged texts cleared in {review.name}")
     if warnings:
         print(f"\n{len(warnings)} proposal texts to check for hindsight (compare with an archive snapshot):")
         for w in warnings:

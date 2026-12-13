@@ -4,24 +4,11 @@ Practice and screening for AI safety grantmakers, using past grant proposals who
 
 A player reads a real Manifund proposal as it was first posted. They decide whether to fund it, and give a probability for each of two outcomes. Claude then asks three pointed questions about their reasoning, the way a skeptical senior grantmaker would. The player may revise their probabilities once. The reveal shows what actually happened, what the real regrantors decided and why, and how the player scored against Claude and simple baselines.
 
-Built for Mangrove Grantmaking 50x (Track B: Evaluate), Dec 11–13, 2026. The full design is in [Grantmaker Flight Simulator prototype spec and LLM build plan.md](Grantmaker%20Flight%20Simulator%20prototype%20spec%20and%20LLM%20build%20plan.md).
+This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026. The full design is in [Grantmaker Flight Simulator prototype spec and LLM build plan.md](Grantmaker%20Flight%20Simulator%20prototype%20spec%20and%20LLM%20build%20plan.md).
 
 ## Why
 
 AI safety has far more money than trained people to allocate it. Grantmakers learn slowly because real outcomes take 12–24 months to arrive. The simulator gives feedback in minutes by using outcomes that are already known, and it gives funders a scored way to screen grantmaker candidates.
-
-## Status
-
-| Step | What | Status |
-| --- | --- | --- |
-| 0 | Pull Manifund data; shortlist 37 candidates, funded vs not funded | Done |
-| 1 | Case schema, case builder, automatic outcome checks, hand-check sheet, validator | Done; 30 cases picked (22 funded, 8 not funded; 10 holdout) |
-| 2 | App shell: Start, Case and Decision screens | Done; published as a private Claude artifact |
-| 3 | Hand-check outcomes on the queued cases (13 cases) | To do (people) |
-| 4 | Baselines: Claude forecaster, leakage check, base rate, word count | Claude forecasts and leakage check done by hand (`data/llm_baseline.json`); base rate and word count are computed at scoring time |
-| 5 | Sparring questions and the Reveal screen | Done |
-| 6 | Scoring, scoreboard, calibration chart, screening mode and report | Done; 29 scoring tests pass |
-| 7 | Play-test, demo video, write-up, submit (before Dec 13, 12:00 PM) | Not started |
 
 ## How it works
 

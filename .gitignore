@@ -16,3 +16,5 @@ data/holdout_answers.json
 data/verification_sheet.csv
 data/llm_baseline.json
 data/shortlist.csv
+data/redactions.json
+redaction_review.csv

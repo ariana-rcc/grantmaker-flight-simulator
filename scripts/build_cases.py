@@ -6,6 +6,7 @@ Inputs
   data/shortlist.csv            rows marked in `pick` (all rows if none are marked: draft mode);
                                 `holdout` marked rows become screening cases; `category` (or `category_draft`) is used as is
   data/raw/manifund_*.jsonl     projects, comments and users, from pull_manifund.py
+  data/redactions.json          extra names-hidden redactions per project; a listed project counts as checked
 
 The decision (funded / not-funded), regrantor reasoning and community comments come from
 scripts/manifund.py, the same classification the shortlist uses.
@@ -30,6 +31,7 @@ from manifund import ROOT, Manifund, months_between, words
 
 DATA = ROOT / "data"
 SHEET = DATA / "verification_sheet.csv"
+REDACTIONS = DATA / "redactions.json"
 SHEET_COLUMNS = [
     "case_id", "manifund_id", "title", "manifund_url", "reason", "proxy_delivered", "proxy_follow_on",
     "delivered", "delivered_evidence", "follow_on", "follow_on_evidence", "note", "minutes",
@@ -43,10 +45,37 @@ NEUTRAL_TITLES = {
 }
 
 
-def redact(text, names):
+LINK_TEXT = r"((?:[^\[\]\n]|\[[^\[\]\n]*\])*)"  # link text, allowing one level of nested [..]
+LINK_URL = r"\(\s*<?[^()\s>]*(?:\([^()\s]*\)[^()\s>]*)*>?(?:\s+\"[^\"]*\")?\s*\)"
+EMAIL = r"[\w.+\-\[\]]+@[\w\-\[\]]+(?:\.[\w\-\[\]]+)*\.[A-Za-z]{2,}"
+
+
+def strip_links(text):
+    """Names-hidden text: drop images, link addresses and emails; keep a link's own words."""
+    text = re.sub(r"!\[" + LINK_TEXT + r"\]" + LINK_URL, "[image not shown]", text)
+
+    def keep_words(m):
+        words = m.group(1).strip()
+        if re.search(EMAIL, words):
+            return "[email removed]"
+        if not re.sub(r"[\s*_\\]", "", words) or re.match(r"\W*(https?://|www\.|mailto:)", words):
+            return "[link removed]"
+        return m.group(1)
+    text = re.sub(r"\[" + LINK_TEXT + r"\]" + LINK_URL, keep_words, text)
+    text = re.sub(r"<(?:https?://|mailto:)[^>\s]*>", "[link removed]", text)
+    text = re.sub(EMAIL, "[email removed]", text)
+    text = re.sub(r"(?:https?://|www\.)[^\s<>()\]]*[^\s<>()\].,;:!?'\"]", "[link removed]", text)
+    return text
+
+
+def redact(text, names, rules=()):
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", "[name]", text, flags=re.I)
-    return text
+    text = strip_links(text)
+    for find, replace in rules:  # data/redactions.json
+        pattern = find[3:] if find.startswith("re:") else r"(?<!\w)" + re.escape(find) + r"(?!\w)"
+        text = re.sub(pattern, lambda m: replace, text, flags=re.I)
+    return re.sub(r"\[name\](?:[\s\-]*\[name\])+", "[name]", text)  # "[name] [name]" -> "[name]"
 
 
 def text_flags(text, posted):
@@ -83,6 +112,7 @@ def main():
     args = ap.parse_args()
 
     shortlist = list(csv.DictReader(open(DATA / "shortlist.csv")))
+    redactions = json.load(open(REDACTIONS))["cases"] if REDACTIONS.exists() else {}
     picked = [r for r in shortlist if r["pick"].strip() or r.get("holdout", "").strip()]
     draft = not picked
     if draft:
@@ -156,8 +186,8 @@ def main():
             "ask_usd": p.get("funding_goal") or 0,
             "min_funding_usd": p.get("min_funding") or 0,
             "proposal_text": text,
-            "proposal_text_redacted": redact(text, names),
-            "redaction_checked": False,
+            "proposal_text_redacted": redact(text, names, redactions.get(p["id"], {}).get("rules", [])),
+            "redaction_checked": p["id"] in redactions,
             "text_source": "api",
             "text_flags": text_flags(text, posted),
             "word_count": words(text),
