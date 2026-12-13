@@ -303,13 +303,9 @@ tr.more td{background:var(--subtle)}
 dialog{border:1px solid var(--border);border-radius:var(--radius);padding:var(--s3);max-width:440px;width:calc(100% - 32px);background:var(--surface);color:var(--text)}
 dialog::backdrop{background:rgba(28,28,26,.35)}
 .how{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s3)}
-.how-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s1);align-items:start}
-.how-grid > p,.how-grid > div{margin:0;padding-left:var(--s2);border-left:3px solid var(--practice)}
+.how-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s1)}
+.how-grid p{margin:0;padding-left:var(--s2);border-left:3px solid var(--practice)}
 .how-grid .how-screening{border-left-color:var(--screening)}
-.how-screening p{margin:0}
-.how-list{margin:var(--s1) 0 0;padding-left:1.2em;font-size:var(--fs-sm);color:var(--text-2)}
-.how-list li{margin-top:4px}
-.how-list b{color:var(--text)}
 @media(max-width:820px){.how-grid{grid-template-columns:minmax(0,1fr)}}
 .case-badge{--c:var(--practice);display:inline-block;margin:0 var(--s1) var(--s2) 0;padding:4px 10px;border-radius:var(--radius);border:1px solid color-mix(in srgb,var(--c) 35%,var(--surface));background:color-mix(in srgb,var(--c) 8%,var(--surface));font-size:var(--fs-sm)}
 .case-badge b{letter-spacing:.06em;color:var(--c)}
@@ -329,21 +325,10 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
   <h1>Grantmaker Flight Simulator</h1>
   <p class="lead">Read a real AI safety proposal as it was first posted, decide whether to fund it, and forecast what happened next. The outcomes are already known.</p>
   <div class="how mt3">
-    <h3>What this is for</h3>
-    <p class="mt1 mb0">Real grant outcomes take 12 to 24 months to arrive, so grantmakers get little feedback on their judgment. This simulator uses past proposals from Manifund, a platform where expert regrantors fund AI safety projects, whose results are already known. You judge each one as it looked on the day it was posted, then find out in minutes what the regrantors decided and whether the project delivered. Practice builds that judgment. Screening gives a funder a fair, comparable measure of it.</p>
-    <p class="small muted mt1 mb0">For each proposal you make your own call (Fund or Don't fund) and three forecasts: the chance the regrantors funded it, that it delivered its main output within 12 months, and that the team raised further funding within 18 months. Claude then asks three skeptical questions, and you may change your call and revise your forecasts once.</p>
-    <h3 class="mt3">How this works</h3>
+    <h3>How this works</h3>
     <div class="how-grid">
       <p class="how-practice"><b>Practice cases (not scored).</b> Warm up on <span data-n="practice">20</span> real proposals. After each call you'll see what the funder decided and what the project actually delivered. Use these to learn how to read a proposal. You can reset and redo practice anytime.</p>
-      <div class="how-screening"><p><b>Screening cases (scored).</b> These are the real test: <span data-n="screening">10</span> proposals you haven't seen. You won't see outcomes while you play, so your calls aren't influenced by earlier answers. The funder compares your calls with what actually happened.</p>
-        <ul class="how-list">
-          <li><b>Kept apart.</b> They come from the same pool as Practice but never appear in it.</li>
-          <li><b>No reveal, during or after.</b> You won't see what the regrantors decided, why, or what happened. Your results show only how many cases you finished and how long they took.</li>
-          <li><b>Answers aren't in the page.</b> Only the funder's account holds them, so they can't be looked up.</li>
-          <li><b>One attempt.</b> Resetting clears Practice only; Screening answers can't be redone.</li>
-          <li><b>What the funder sees:</b> your calls and forecasts beside the real decisions and outcomes, compared with Claude and simple baselines.</li>
-        </ul>
-      </div>
+      <p class="how-screening"><b>Screening cases (scored).</b> These are the real test: <span data-n="screening">10</span> proposals you haven't seen. You won't see outcomes while you play, so your calls aren't influenced by earlier answers. The funder compares your calls with what actually happened.</p>
     </div>
   </div>
   <div class="grid">
