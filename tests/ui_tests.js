@@ -396,7 +396,7 @@ test('start screen: no saved-cases list; Your results and Reset practice still a
 
 /* results read from summary to detail, with the buttons at the top */
 function checkResultsOrder(where) {
-  const seq = [$('resActions'), $('resTiles'), $('resPracticeWrap'), D.querySelector('#results .charts'), $('compareWrap'),
+  const seq = [$('resActions'), $('resPracticeWrap'), D.querySelector('#results .charts'), $('resTiles'), $('compareWrap'),
                D.querySelector('#results .filters'), $('csvBtn'), $('resTable')];
   check(seq.every(Boolean), where + ': a part is missing');
   for (let i = 1; i < seq.length; i++) check(seq[i - 1].compareDocumentPosition(seq[i]) & 4, `${where}: part ${i} is out of order`);
@@ -404,6 +404,7 @@ function checkResultsOrder(where) {
   const last = [...$('results').querySelector('.wrap').children].filter(n => !n.hidden && n.getClientRects().length).pop();
   check(last === $('resTableNote'), where + ': the case table is not last (' + (last && (last.id || last.className)) + ')');
   check(vis('resHome') && $('resHome').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top, where + ': Back to start is not at the top');
+  check($('resPracticeWrap').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top && D.querySelector('#results .charts').getBoundingClientRect().bottom <= $('resTiles').getBoundingClientRect().top, where + ': Screening results are not under the Practice line and the 2x2 chart');
 }
 test('results page: summary first, case table last, buttons on top', async () => {
   await loadAsEditor(); await startAs('practice'); await playAll('practice');
