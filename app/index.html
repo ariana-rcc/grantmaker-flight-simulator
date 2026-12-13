@@ -4,139 +4,281 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grantmaker Flight Simulator</title>
-<meta name="claude:search" content="A practice and screening game for AI safety grantmakers. A player reads real past funding proposals, decides whether to fund each one, forecasts whether the project delivered and raised follow-on funding, answers three skeptical questions from Claude, then sees what really happened and how their forecasts scored. Ice-blue pages with ink text, a proposal reader beside a decision panel, like a forecasting or case-study trainer.">
+<meta name="claude:search" content="A practice and screening game for AI safety grantmakers. A player reads real past funding proposals, decides whether to fund each one, forecasts whether the project delivered and raised follow-on funding, answers three skeptical questions from Claude, then sees what really happened and how their forecasts scored. Calm neutral pages in grey and slate with sans-serif type, a proposal reader beside a decision panel, like a forecasting or case-study trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f9);--paper:light-dark(#fff,#0c3242);--line:light-dark(#b5d6e2,#1d4d60);--soft:light-dark(#4a6773,#9cc0cd);--hot:#ff2e7e;--hot-ink:light-dark(#c8105a,#ff6fa5);--yes:light-dark(#0b6b4f,#5fd3a8);--no:light-dark(#a3122f,#ff8099)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Design tokens: every color, size and radius used on the page lives here. */
+:root{
+  color-scheme:light;
+  --font:Inter,"Helvetica Neue",Arial,system-ui,sans-serif;
+  --font-doc:"Source Serif 4",Georgia,"Times New Roman",serif; /* only for the posted proposal text */
+  --fs-doc:18px;
+  --fs-sm:14px;--fs-body:16px;--fs-h2:20px;--fs-h1:28px;--lh:1.5;--w-normal:400;--w-bold:600;
+  --bg:#FAFAF9;--surface:#FFFFFF;--subtle:#F4F4F2;--border:#E5E5E2;--text:#1C1C1A;--text-2:#6B6B66;
+  --accent:#3F5468;--accent-hover:#2F4050;--on-accent:#FFFFFF;
+  --pos:#3B7A57;--neg:#A8483E;--unc:#8A7A3B;
+  --unc-text:#7A6B30; /* #8A7A3B is below 4.5:1 for text, so uncertain text uses this darker shade */
+  /* accents: topics, modes and instrument edges; all pass 4.5:1 as text on white and on their 10% tints */
+  --blue:#2F5D8A;--violet:#5E4A8C;--amber:#8A5A12;--teal:#1F6F6B;--rose:#9A3D5C;
+  --practice:var(--teal);--screening:var(--violet);
+  --shadow:0 1px 2px rgba(28,28,26,.05),0 4px 16px rgba(28,28,26,.06);
+  --radius:8px;--s1:8px;--s2:16px;--s3:24px;--s4:32px;--max:960px;
+}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,5vw,52px)}
-h2{font-size:clamp(24px,3vw,32px)}
-h3{font-size:20px}
-.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
-.wrap{max-width:1240px;margin-inline:auto}
-.muted{color:var(--soft)}
-a{color:var(--hot-ink)}
-button,input,textarea{font:inherit;color:inherit}
+body{background:var(--bg);color:var(--text);font:var(--w-normal) var(--fs-body)/var(--lh) var(--font);overflow-x:clip}
+h1,h2,h3{font-family:var(--font);font-weight:var(--w-bold);line-height:1.25;margin:0}
+h1{font-size:var(--fs-h1)}
+h2{font-size:var(--fs-h1)}
+h3{font-size:var(--fs-h2)}
+p{margin:0 0 var(--s2)}
+b,strong,th,legend,h4,h5,h6{font-weight:var(--w-bold)}
+.band{padding:var(--s4) var(--s2)}
+.wrap{max-width:var(--max);margin-inline:auto}
+.muted{color:var(--text-2)}
+.small{font-size:var(--fs-sm)}
+a{color:var(--accent)}
+a:hover{color:var(--accent-hover)}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-.btn{min-height:44px;padding:10px 20px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{min-height:44px;padding:10px var(--s3);border-radius:var(--radius);border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-weight:var(--w-bold)}
+.btn:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.ghost{background:var(--surface);color:var(--accent);border-color:var(--border)}
+.btn.ghost:hover{border-color:var(--accent);background:var(--surface)}
+.btn.danger{background:var(--neg);border-color:var(--neg)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;min-height:44px;text-align:left}
 [hidden]{display:none!important}
-.panel{background:var(--paper);border-radius:14px;padding:clamp(18px,2.5vw,28px)}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.panel,.card,article{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s3)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);align-items:center;margin-top:var(--s3)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--soft)}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.status{font-size:14px;color:var(--soft);min-height:1.5em;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:var(--fs-sm);margin-top:var(--s1);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:var(--s1);border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--text-2)}
+td.num,th.num{text-align:right}
+.status{font-size:var(--fs-sm);color:var(--text-2);min-height:1.5em;margin:var(--s1) 0 0}
+.lead{max-width:60ch;margin:var(--s1) 0 0;color:var(--text-2)}
+.kicker{display:block;font-size:var(--fs-sm);font-weight:var(--w-bold);text-transform:uppercase;letter-spacing:.08em;color:var(--text-2);margin:0 0 var(--s1)}
+.tag{--c:var(--text-2);display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:var(--radius);background:color-mix(in srgb,var(--c) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 30%,var(--surface));color:var(--c);font-size:var(--fs-sm);font-weight:var(--w-bold)}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.tag[data-cat=technical]{--c:var(--blue)}.tag[data-cat=governance]{--c:var(--rose)}.tag[data-cat=fieldbuilding]{--c:var(--amber)}.tag[data-cat=tools]{--c:var(--accent)}.tag[data-cat=other]{--c:var(--text-2)}
+
+/* status: color always paired with a word */
+.st-yes{color:var(--pos)}.st-no{color:var(--neg)}.st-unc{color:var(--unc-text)}
 
 /* start */
-#start .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start;margin-top:28px}
-@media(max-width:860px){#start .grid{grid-template-columns:minmax(0,1fr)}}
-.lead{font-size:18px;max-width:60ch;margin:14px 0 0}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mode{display:block;position:relative;padding:18px;border-radius:12px;background:var(--bg);border:2px solid var(--line);cursor:pointer}
+#start .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s3);align-items:start;margin-top:var(--s3)}
+@media(max-width:820px){#start .grid{grid-template-columns:minmax(0,1fr)}}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s1)}
+.mode{display:block;position:relative;padding:var(--s2);border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);cursor:pointer}
 .mode input{position:absolute;opacity:0}
-.mode:has(input:checked){border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
-.mode:has(input:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
-.mode b{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px}
-.mode .n{font-family:"Space Grotesk",sans-serif;font-size:44px;line-height:1;color:var(--hot-ink);margin:8px 0 4px}
-label.f{display:block;font-weight:600;margin:20px 0 6px}
-input[type=text]{width:100%;min-height:44px;font-size:16px;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--paper)}
-.check{display:flex;gap:10px;align-items:flex-start;margin-top:18px}
-.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--hot)}
-.steps{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
-.steps i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px}
+.mode:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mode:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.mode b{display:block;font-size:var(--fs-h2)}
+.pass{--c:var(--practice);display:flex;flex-direction:column;padding:0;overflow:visible;border-top:4px solid var(--c)}
+.pass.screening{--c:var(--screening)}
+.pass .kicker{color:var(--c);margin-bottom:2px}
+.pass-top{display:block;padding:var(--s2)}
+.pass-top b{margin-bottom:4px}
+.pass-stub{position:relative;display:flex;align-items:baseline;gap:var(--s1);flex-wrap:wrap;margin-top:auto;padding:var(--s1) var(--s2) var(--s2);border-top:2px dashed var(--border)}
+.pass-stub .kicker{width:100%;margin:0}
+.pass-stub::before,.pass-stub::after{content:"";position:absolute;top:-9px;width:16px;height:16px;border-radius:50%;background:var(--surface);border:1px solid var(--border)}
+.pass-stub::before{left:-9px;clip-path:inset(0 0 0 8px)}
+.pass-stub::after{right:-9px;clip-path:inset(0 8px 0 0)}
+.pass .n{font-size:var(--fs-h1);font-weight:var(--w-bold);line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.mode.pass:has(input:checked){border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 5%,var(--surface))}
+.mode.pass:has(input:checked) .pass-stub::before,.mode.pass:has(input:checked) .pass-stub::after{border-color:var(--c)}
+label.f{display:block;font-weight:var(--w-bold);margin:var(--s2) 0 var(--s1)}
+input[type=text]{width:100%;min-height:44px;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface)}
+.check{display:flex;gap:var(--s1);align-items:flex-start;margin-top:var(--s2)}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent)}
+.steps{margin:var(--s2) 0 0;padding:0;list-style:none;display:grid;gap:var(--s1)}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:var(--s1);align-items:start}
+.steps i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--subtle);border:1px solid var(--border);font-weight:var(--w-bold);font-size:var(--fs-sm)}
 
 /* play */
-.bar{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:10px max(5vw,16px)}
-.bar .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
-.bar button{background:none;border:0;color:inherit;text-decoration:underline;min-height:44px;padding:0}
-.track{flex:1 1 180px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--bg) 25%,transparent);overflow:hidden}
-.track span{display:block;height:100%;background:var(--hot);transition:width .3s}
+.bar{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--border);padding:var(--s1) var(--s2);box-shadow:var(--shadow)}
+.stages{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:var(--fs-sm)}
+.stages li{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:99px;color:var(--text-2);border:1px solid var(--border)}
+.stages li::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid currentColor}
+.stages li.now{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-weight:var(--w-bold)}
+.stages li.now::before{background:currentColor}
+.stages li.done{color:var(--pos);border-color:transparent}
+.stages li.done::before{content:"\2713";border:0;width:auto;height:auto;font-weight:var(--w-bold)}
+.mode-chip{font-size:var(--fs-sm);font-weight:var(--w-bold);color:var(--practice)}
+.mode-chip.screening{color:var(--screening)}
+.readline{position:absolute;left:0;right:0;bottom:-1px;height:3px}
+.readline span{display:block;height:100%;width:0;background:var(--accent)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);align-items:center}
+.track{flex:1 1 120px;height:6px;border-radius:3px;background:var(--subtle);border:1px solid var(--border);overflow:hidden}
+.track span{display:block;height:100%;background:var(--accent);transition:width .3s}
 @media(prefers-reduced-motion:reduce){.track span{transition:none}}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(20px,3vw,40px);align-items:start}
-@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
-article{background:var(--paper);border-radius:14px;padding:clamp(18px,3vw,40px)}
-.meta{display:flex;flex-wrap:wrap;gap:8px 28px;margin:16px 0 20px;padding-bottom:18px;border-bottom:2px solid var(--line)}
-.meta div{font-size:14px;color:var(--soft)}
-.meta b{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px;color:var(--ink)}
-.prose{max-width:70ch;overflow-wrap:anywhere}
-.prose h4{font-family:"Space Grotesk",sans-serif;font-size:19px;margin:26px 0 6px}
-.prose p{margin:0 0 14px}
-.prose ul{margin:0 0 14px;padding-left:22px}
-.tag{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--bg);font-size:14px;font-weight:600}
-aside{position:sticky;top:84px}
-@media(max-width:900px){aside{position:static}}
-aside .panel{border:2px solid var(--ink)}
-fieldset{border:0;padding:0;margin:0 0 22px}
-legend{font-weight:600;margin-bottom:8px;padding:0}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.seg label{display:grid;place-items:center;min-height:48px;border-radius:8px;border:2px solid var(--line);font-weight:600;cursor:pointer;position:relative}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:var(--s3);align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.meta{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);margin:var(--s2) 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--border)}
+.meta div{font-size:var(--fs-sm);color:var(--text-2)}
+.meta b{display:block;font-size:var(--fs-body);color:var(--text);font-variant-numeric:tabular-nums}
+.prose{max-width:68ch;overflow-wrap:anywhere;font-family:var(--font-doc);font-size:var(--fs-doc);line-height:1.65}
+.prose h4{font-size:var(--fs-doc);font-weight:var(--w-bold);margin:var(--s3) 0 var(--s1)}
+.prose ul{margin:0 0 var(--s2);padding-left:22px}
+aside{position:sticky;top:88px}
+aside .panel{box-shadow:var(--shadow)}
+@media(max-width:820px){aside{position:static}}
+fieldset{border:0;padding:0;margin:0 0 var(--s3)}
+legend{margin-bottom:var(--s1);padding:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1)}
+.seg label{display:grid;place-items:center;min-height:44px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);font-weight:var(--w-bold);cursor:pointer;position:relative}
 .seg input{position:absolute;opacity:0}
-.seg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.seg label:has(input:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
-.q{font-size:15px;margin:0 0 6px}
-.slider{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:center}
-input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
-output{font-family:"Space Grotesk",sans-serif;font-size:26px;text-align:right}
-.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:-6px;padding-right:76px}
-textarea{width:100%;min-height:96px;font-size:16px;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg);resize:vertical}
-.count{font-size:13px;color:var(--soft);text-align:right}
-.qs{margin:12px 0 18px;padding-left:22px;display:grid;gap:10px}
-.qs li{padding-left:4px}
-.wait{display:flex;gap:10px;align-items:center;color:var(--soft);margin:14px 0}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--hot);animation:pulse 1s infinite alternate}
-@keyframes pulse{to{opacity:.2}}
-@media(prefers-reduced-motion:reduce){.dot{animation:none}}
-.was{font-size:13px;color:var(--soft);margin:-4px 0 8px}
+.seg label:hover{border-color:var(--text-2)}
+.seg label:has(input[value=yes]:checked){background:var(--pos);border-color:var(--pos);color:var(--on-accent)}
+.seg label:has(input[value=no]:checked){background:var(--neg);border-color:var(--neg);color:var(--on-accent)}
+.seg label:has(input[value=yes]:checked)::before{content:"\2713\00a0"}
+.seg label:has(input[value=no]:checked)::before{content:"\2715\00a0"}
+.seg label{display:flex;justify-content:center;align-items:center;gap:0}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.q{font-size:var(--fs-sm);margin:0 0 var(--s1)}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 56px;column-gap:var(--s1);align-items:center}
+.slider .ends{grid-column:1;display:flex;justify-content:space-between;font-size:var(--fs-sm);color:var(--text-2);margin-top:-8px}
+input[type=range]{--v:50%;width:100%;height:44px;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(var(--text-2),var(--text-2)) 50% 50%/2px 14px no-repeat,linear-gradient(to right,var(--accent) var(--v),var(--border) var(--v))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(var(--text-2),var(--text-2)) 50% 50%/2px 14px no-repeat,linear-gradient(to right,var(--accent) var(--v),var(--border) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);box-shadow:var(--shadow)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]:focus-visible::-moz-range-thumb{outline:2px solid var(--accent);outline-offset:2px}
+output{font-size:var(--fs-h2);font-weight:var(--w-bold);text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2);transition:color .15s}
+output.lean{color:var(--accent)}
+output.ext{color:var(--unc-text)}
+output.ext::after{content:"!";font-size:var(--fs-sm);vertical-align:super;margin-left:1px}
+textarea{width:100%;min-height:96px;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);resize:vertical}
+.count{font-size:var(--fs-sm);color:var(--text-2);text-align:right}
+.who{display:flex;align-items:center;gap:var(--s1);margin:var(--s2) 0 var(--s1);font-weight:var(--w-bold);font-size:var(--fs-sm);line-height:1.35}
+.av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--violet);color:var(--on-accent);font-size:var(--fs-sm);font-weight:var(--w-bold)}
+.qs{list-style:none;counter-reset:q;margin:var(--s1) 0 var(--s3);padding:0;display:grid;gap:var(--s1)}
+.qs li{counter-increment:q;position:relative;padding:10px 12px 10px 40px;background:color-mix(in srgb,var(--violet) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--violet) 20%,var(--surface));border-radius:4px 14px 14px 14px;font-size:var(--fs-sm);animation:rise .35s ease-out both}
+.qs li::before{content:counter(q);position:absolute;left:10px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--violet);color:var(--on-accent);display:grid;place-items:center;font-size:12px;font-weight:var(--w-bold);line-height:1}
+.wait{display:grid;gap:var(--s1);margin:var(--s1) 0 var(--s2)}
+.wait .sk{height:40px;border-radius:4px 14px 14px 14px;background:linear-gradient(90deg,var(--subtle) 25%,var(--border) 50%,var(--subtle) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.was{font-size:var(--fs-sm);color:var(--text-2);margin:0 0 var(--s1)}
 
 /* reveal */
-.rv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s2);margin-top:var(--s3);padding:var(--s2) var(--s3);border-radius:var(--radius);border:1px solid var(--border);border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 7%,var(--surface));animation:rise .4s ease-out both}
+.verdict b{font-size:var(--fs-h1);line-height:1.2;color:var(--c)}
+.verdict.same{--c:var(--pos)}.verdict.diff{--c:var(--amber)}
+.rv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-top:var(--s2)}
+.gauge-card{border-top:4px solid var(--c,var(--border));animation:flipin .5s ease-out both}
+.gauge-card:nth-child(1){--c:var(--blue);animation-delay:.15s}.gauge-card:nth-child(2){--c:var(--teal);animation-delay:.35s}.gauge-card:nth-child(3){--c:var(--violet);animation-delay:.55s}
+.gauge-card .k{display:flex;align-items:center;gap:var(--s1);text-transform:uppercase;letter-spacing:.08em;font-weight:var(--w-bold)}
+.lamp{width:10px;height:10px;border-radius:50%;background:var(--border);box-shadow:0 0 0 3px color-mix(in srgb,currentColor 0%,transparent)}
+.lamp.yes{background:var(--pos);box-shadow:0 0 0 3px color-mix(in srgb,var(--pos) 20%,transparent)}
+.lamp.no{background:var(--neg);box-shadow:0 0 0 3px color-mix(in srgb,var(--neg) 20%,transparent)}
+.lamp.na{background:var(--unc);box-shadow:0 0 0 3px color-mix(in srgb,var(--unc) 20%,transparent)}
+@keyframes flipin{from{opacity:0;transform:perspective(600px) rotateX(-70deg)}to{opacity:1;transform:none}}
 @media(max-width:760px){.rv{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--paper);border-radius:14px;padding:18px}
-.card .k{font-size:14px;color:var(--soft)}
-.card .v{font-family:"Space Grotesk",sans-serif;font-size:32px;line-height:1.1;margin:6px 0}
-.card .v.yes{color:var(--yes)}.card .v.no{color:var(--no)}.card .v.na{color:var(--soft)}
-.card p{margin:6px 0 0;font-size:14px}
-.src{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin-top:6px}
-.rvcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
-@media(max-width:900px){.rvcols{grid-template-columns:minmax(0,1fr)}}
-.bars{display:grid;gap:10px;margin-top:12px}
-.brow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
-.brow .t{height:14px;border-radius:7px;background:var(--bg);overflow:hidden}
-.brow .t span{display:block;height:100%;background:var(--soft)}
-.brow.you .t span{background:var(--hot)}
-.brow.you{font-weight:600}
+.card .k{font-size:var(--fs-sm);color:var(--text-2)}
+.card .v{font-size:var(--fs-h1);font-weight:var(--w-bold);line-height:1.2;margin:var(--s1) 0;font-variant-numeric:tabular-nums}
+.card .v.yes{color:var(--pos)}.card .v.no{color:var(--neg)}.card .v.na{color:var(--unc-text)}
+.card p{margin:var(--s1) 0 0;font-size:var(--fs-sm)}
+.src{display:inline-block;font-size:var(--fs-sm);padding:2px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--subtle)}
+.rvcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s4);align-items:start}
+@media(max-width:820px){.rvcols{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:var(--s1);margin-top:var(--s2)}
+.brow{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em;gap:var(--s1);align-items:center;font-size:var(--fs-sm)}
+.brow .t{position:relative;height:12px;border-radius:6px;background:var(--subtle);border:1px solid var(--border);overflow:hidden}
+.brow .t i{position:absolute;top:-2px;bottom:-2px;left:75%;border-left:2px dashed var(--text-2)}
+.brow .best{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--radius);background:color-mix(in srgb,var(--pos) 12%,var(--surface));color:var(--pos);font-weight:var(--w-bold)}
+.brow .t span{display:block;height:100%;background:var(--text-2)}
+.brow.you .t span{background:var(--accent)}
+.brow.you{font-weight:var(--w-bold)}
 .brow .n{text-align:right;font-variant-numeric:tabular-nums}
-blockquote{margin:14px 0 0;padding:14px 16px;background:var(--paper);border-radius:10px;border-left:4px solid var(--ink)}
-blockquote .by{font-size:13px;color:var(--soft);margin-bottom:6px}
-blockquote .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
-details{margin-top:18px}
-summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+blockquote{margin:var(--s2) 0 0;padding:var(--s2);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+blockquote .by{font-size:var(--fs-sm);color:var(--text-2);margin-bottom:var(--s1)}
+blockquote .body{white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin-top:var(--s2)}
+summary{cursor:pointer;font-weight:var(--w-bold);min-height:44px;display:flex;align-items:center}
+summary::before{content:"\25B8";margin-right:var(--s1);color:var(--text-2)}
+details[open]>summary::before{content:"\25BE"}
+
+/* scoreboard and report */
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
 @media(max-width:760px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.figs .card .v{font-size:clamp(28px,4vw,40px)}
-.bcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
-@media(max-width:900px){.bcols{grid-template-columns:minmax(0,1fr)}}
-tr.you td{font-weight:600}
-#calSvg{width:100%;height:auto;display:block;margin-top:8px}
-.x2{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:12px;font-size:14px}
-.x2 div{background:var(--paper);border-radius:8px;padding:10px;text-align:center}
-.x2 .h{background:none;font-weight:600;color:var(--soft);padding:4px}
-.x2 b{display:block;font-family:"Space Grotesk",sans-serif;font-size:28px}
-.labels{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.labels span{padding:6px 14px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:600}
-.pick{background:none;border:0;padding:0;color:var(--hot-ink);text-decoration:underline;min-height:32px;text-align:left}
-#done .big{font-family:"Space Grotesk",sans-serif;font-size:clamp(64px,12vw,140px);line-height:1;color:var(--hot-ink)}
+.bcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s4);align-items:start}
+@media(max-width:820px){.bcols{grid-template-columns:minmax(0,1fr)}}
+tr.you td{font-weight:var(--w-bold)}
+#calSvg{width:100%;height:auto;display:block;margin-top:var(--s1)}
+.x2{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:var(--s1);margin-top:var(--s2);font-size:var(--fs-sm)}
+.x2 div{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s1);text-align:center}
+.x2 .h{background:none;border:0;font-weight:var(--w-bold);color:var(--text-2);padding:4px}
+.x2 b{display:block;font-size:var(--fs-h1);font-variant-numeric:tabular-nums}
+.labels{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+.labels span{padding:4px 12px;border-radius:var(--radius);background:var(--subtle);border:1px solid var(--border);font-weight:var(--w-bold);font-size:var(--fs-sm)}
+.pick{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;min-height:32px;text-align:left}
+/* results */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--s2);margin-top:var(--s2)}
+.tile{--c:var(--accent);background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:var(--radius);padding:var(--s2);box-shadow:var(--shadow)}
+.tile:nth-child(4n+1){--c:var(--blue)}.tile:nth-child(4n+2){--c:var(--teal)}.tile:nth-child(4n+3){--c:var(--violet)}.tile:nth-child(4n+4){--c:var(--amber)}
+.tile .k{font-size:var(--fs-sm);color:var(--text-2)}
+.tile .v{font-size:var(--fs-h1);font-weight:var(--w-bold);line-height:1.2;margin:var(--s1) 0 4px;font-variant-numeric:tabular-nums;color:var(--c)}
+.gauge{display:block;width:100%;max-width:220px;height:auto;margin:var(--s1) auto 0}
+.gauge-legend{display:flex;flex-wrap:wrap;gap:4px var(--s1);justify-content:center;font-size:var(--fs-sm);color:var(--text-2);margin-top:4px}
+.gauge-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--k)}
+.practice-line{border-left:4px solid var(--practice)}
+.practice-line .row{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);align-items:center}
+.practice-line .gauge{max-width:140px;margin:0}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
+@media(max-width:560px){.trio{grid-template-columns:minmax(0,1fr)}}
+.trio .tile .v{font-size:var(--fs-h2)}
+.tile p{margin:0;font-size:var(--fs-sm);color:var(--text-2)}
+.practice-line{margin-top:var(--s3);padding:var(--s2);background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius)}
+.practice-line h4{font-size:var(--fs-sm);margin:0 0 4px}
+.toolbar{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);align-items:center;justify-content:space-between;margin-top:var(--s2)}
+.filters{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.chip{min-height:36px;padding:4px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);font-size:var(--fs-sm)}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:var(--w-bold)}
+.table-wrap{overflow-x:auto;margin-top:var(--s1);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.table-wrap table{margin:0;min-width:820px}
+.table-wrap th{background:var(--subtle);white-space:nowrap}
+.sort{background:none;border:0;padding:0;font-weight:var(--w-bold);color:var(--text-2);min-height:32px;text-align:left}
+.sort::after{content:" \2195";opacity:.5}
+th[aria-sort=ascending] .sort::after{content:" \2191";opacity:1}
+th[aria-sort=descending] .sort::after{content:" \2193";opacity:1}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--subtle)}
+tr.row.open td{border-bottom-color:transparent}
+tr.more td{background:var(--subtle)}
+.more-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--s2)}
+.more-grid h5{margin:0 0 4px;font-size:var(--fs-sm)}
+.more-grid p{margin:0 0 var(--s1)}
+.disclose{background:none;border:0;padding:0 6px 0 0;color:var(--text-2);min-height:24px}
+.badge{display:inline-block;padding:1px 8px;border-radius:var(--radius);border:1px solid var(--border);font-size:var(--fs-sm);font-weight:var(--w-bold);white-space:nowrap;background:var(--surface)}
+.badge{color:var(--practice);border-color:color-mix(in srgb,var(--practice) 35%,var(--surface))}
+.badge.screening{color:var(--screening);border-color:color-mix(in srgb,var(--screening) 35%,var(--surface))}
+.yn{white-space:nowrap;font-weight:var(--w-bold)}
+.ev{display:inline-flex;align-items:center;gap:2px;margin-right:6px;font-size:var(--fs-sm);white-space:nowrap}
+.ev svg{width:12px;height:12px}
+.na{color:var(--text-2)}
+dialog{border:1px solid var(--border);border-radius:var(--radius);padding:var(--s3);max-width:440px;width:calc(100% - 32px);background:var(--surface);color:var(--text)}
+dialog::backdrop{background:rgba(28,28,26,.35)}
+.how{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s3)}
+.how-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s1)}
+.how-grid p{margin:0;padding-left:var(--s2);border-left:3px solid var(--practice)}
+.how-grid .how-screening{border-left-color:var(--screening)}
+@media(max-width:820px){.how-grid{grid-template-columns:minmax(0,1fr)}}
+.case-badge{--c:var(--practice);display:inline-block;margin:0 var(--s1) var(--s2) 0;padding:4px 10px;border-radius:var(--radius);border:1px solid color-mix(in srgb,var(--c) 35%,var(--surface));background:color-mix(in srgb,var(--c) 8%,var(--surface));font-size:var(--fs-sm)}
+.case-badge b{letter-spacing:.06em;color:var(--c)}
+.case-badge.screening{--c:var(--screening)}
+.narrow{max-width:720px}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+@media(max-width:820px){.charts{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* spacing utilities last, so they win over component margins */
+.mt0{margin-top:0}.mt1{margin-top:var(--s1)}.mt2{margin-top:var(--s2)}.mt3{margin-top:var(--s3)}.mt4{margin-top:var(--s4)}.mb0{margin-bottom:0}.mb1{margin-bottom:var(--s1)}
+.f .muted{font-weight:var(--w-normal)}
 </style>
 </head>
 <body>
@@ -144,13 +286,22 @@ tr.you td{font-weight:600}
 <section id="start" class="band"><div class="wrap">
   <h1>Grantmaker Flight Simulator</h1>
   <p class="lead">Read a real AI safety proposal as it was first posted, decide whether to fund it, and forecast what happened next. The outcomes are already known.</p>
+  <div class="how mt3">
+    <h3>How this works</h3>
+    <div class="how-grid">
+      <p class="how-practice"><b>Practice cases (not scored).</b> Warm up on <span data-n="practice">20</span> real proposals. After each call you'll see what the funder decided and what the project actually delivered. Use these to learn how to read a proposal. You can reset and redo practice anytime.</p>
+      <p class="how-screening"><b>Screening cases (scored).</b> These are the real test: <span data-n="screening">10</span> proposals you haven't seen. You won't see outcomes while you play, so your calls aren't influenced by earlier answers. The funder compares your calls with what actually happened.</p>
+    </div>
+  </div>
   <div class="grid">
     <form id="startForm" class="panel">
       <div class="modes" role="radiogroup" aria-label="Mode">
-        <label class="mode"><input type="radio" name="mode" value="practice" id="modePractice" checked>
-          <b>Practice</b><div class="n" id="nPractice">20</div><span class="muted">cases, with the answer and your score after each one</span></label>
-        <label class="mode"><input type="radio" name="mode" value="screening" id="modeScreening">
-          <b>Screening</b><div class="n" id="nScreening">10</div><span class="muted">unseen cases, no answers shown; results go to the funder</span></label>
+        <label class="mode pass practice"><input type="radio" name="mode" value="practice" id="modePractice" checked>
+          <span class="pass-top"><span class="kicker">Boarding pass</span><b>Practice</b><span class="small muted">Not scored. You see the outcome after each case.</span></span>
+          <span class="pass-stub"><span class="kicker">Flight</span><span class="n">PR&#8202;<span id="nPractice">20</span></span><span class="small muted">cases</span></span></label>
+        <label class="mode pass screening"><input type="radio" name="mode" value="screening" id="modeScreening">
+          <span class="pass-top"><span class="kicker">Boarding pass</span><b>Screening</b><span class="small muted">Scored. Outcomes go to the funder.</span></span>
+          <span class="pass-stub"><span class="kicker">Flight</span><span class="n">SC&#8202;<span id="nScreening">10</span></span><span class="small muted">cases</span></span></label>
       </div>
       <label class="f" for="playerName">Your name or an anonymous ID</label>
       <input type="text" id="playerName" maxlength="60" autocomplete="nickname" placeholder="e.g. reviewer-07" required>
@@ -158,21 +309,22 @@ tr.you td{font-weight:600}
         <span>Hide names<br><span class="muted">Shows a neutral title and removes the applicant's name from the text, so you judge the proposal rather than the person.</span></span></label>
       <div class="actions"><button class="btn" id="startBtn" type="submit" disabled>Loading cases...</button></div>
       <p class="status" id="storeNote"></p>
+      <p class="small mt1 mb0" id="resetStartWrap" hidden><button type="button" class="linkbtn" id="resetStart">Reset practice</button> <span class="muted">to redo the Practice cases from the start.</span></p>
     </form>
     <div class="panel">
       <h3>Each case takes 3 to 5 minutes</h3>
       <ol class="steps">
         <li><i>1</i><span>Read the proposal: the ask, the minimum and the full text as posted.</span></li>
-        <li><i>2</i><span>Fund or pass, then forecast: did it deliver its main output within 12 months, and did the team raise further funding within 18 months?</span></li>
+        <li><i>2</i><span>Fund or don't fund, then forecast: did it deliver its main output within 12 months, and did the team raise further funding within 18 months?</span></li>
         <li><i>3</i><span>Claude, playing a skeptical senior grantmaker, asks three questions about your reasoning. You may revise your forecasts once.</span></li>
-        <li><i>4</i><span>The reveal: what happened, what the regrantors decided and why, and how your forecasts scored against Claude and simple baselines.</span></li>
+        <li><i>4</i><span>In Practice, the reveal: what happened, what the regrantors decided and why, and how your forecasts scored against Claude and simple baselines.</span></li>
       </ol>
-      <div class="actions" style="margin-top:20px">
-        <button class="btn ghost" type="button" id="boardBtn" hidden>Your scoreboard</button>
+      <div class="mt3 actions">
+        <button class="btn ghost" type="button" id="boardBtn" hidden>Your results</button>
         <button class="btn ghost" type="button" id="reportBtn" hidden>Screening report</button>
       </div>
       <div id="savedWrap" hidden>
-        <h3 style="margin-top:26px">Your saved cases</h3>
+        <h3 class="mt3">Your saved cases</h3>
         <div class="scroll"><table><thead><tr><th>Case</th><th>Mode</th><th>Decision</th><th class="num">Delivered</th><th class="num">Follow-on</th></tr></thead><tbody id="savedRows"></tbody></table></div>
       </div>
     </div>
@@ -183,14 +335,16 @@ tr.you td{font-weight:600}
   <div class="bar"><div class="wrap">
     <strong id="progressLabel">Case 1 of 20</strong>
     <div class="track" aria-hidden="true"><span id="progressFill" style="width:0"></span></div>
-    <span id="modeLabel">Practice</span>
-    <button type="button" id="exitBtn">Save and exit</button>
-  </div></div>
+    <ol class="stages" aria-label="Steps for this case"><li data-s="read">Read</li><li data-s="decide">Decide</li><li data-s="spar">Spar</li><li data-s="reveal">Reveal</li></ol>
+    <span id="modeLabel" class="mode-chip">Practice</span>
+    <button type="button" class="linkbtn" id="exitBtn">Save and exit</button>
+  </div><div class="readline" aria-hidden="true"><span id="readFill"></span></div></div>
 
   <div class="band" id="caseView"><div class="wrap cols">
     <article>
+      <p class="case-badge" id="caseBadge"></p>
       <span class="tag" id="caseCat">Technical</span>
-      <h2 id="caseTitle" style="margin-top:12px">Title</h2>
+      <h2 id="caseTitle" class="mt2">Title</h2>
       <div class="meta">
         <div>Posted<b id="caseDate">-</b></div>
         <div>Ask<b id="caseAsk">-</b></div>
@@ -202,39 +356,37 @@ tr.you td{font-weight:600}
     <aside>
       <form id="decisionForm" class="panel">
         <h3>Your decision</h3>
-        <p class="muted" style="margin:4px 0 16px;font-size:14px">Judge only what was known on the posting date.</p>
+        <p class="small muted">Judge only what was known on the posting date.</p>
         <fieldset><legend>Would you fund this?</legend>
           <div class="seg">
             <label><input type="radio" name="fund" value="yes" id="fundYes">Fund</label>
-            <label><input type="radio" name="fund" value="no" id="fundNo">Pass</label>
+            <label><input type="radio" name="fund" value="no" id="fundNo">Don't fund</label>
           </div>
         </fieldset>
         <fieldset><legend>Your forecasts</legend>
           <p class="q" id="qDelivered">Within 12 months, did it deliver its main stated output?</p>
-          <div class="slider"><input type="range" id="pDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered"><output id="oDelivered" for="pDelivered">50%</output></div>
-          <div class="ends"><span>Surely not</span><span>Surely yes</span></div>
-          <p class="q" id="qFollow" style="margin-top:14px">Within 18 months, did the team raise further funding from any source?</p>
-          <div class="slider"><input type="range" id="pFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow"><output id="oFollow" for="pFollow">50%</output></div>
-          <div class="ends"><span>Surely not</span><span>Surely yes</span></div>
+          <div class="slider"><input type="range" id="pDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered"><output id="oDelivered" for="pDelivered">50%</output><div class="ends"><span>Surely not</span><span>Surely yes</span></div></div>
+          <p class="mt2 q" id="qFollow">Within 18 months, did the team raise further funding from any source?</p>
+          <div class="slider"><input type="range" id="pFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow"><output id="oFollow" for="pFollow">50%</output><div class="ends"><span>Surely not</span><span>Surely yes</span></div></div>
         </fieldset>
-        <label class="f" for="rationale" style="margin-top:0">Why? <span class="muted" style="font-weight:400">(300 characters; the sparring partner reads it)</span></label>
+        <label class="mt0 f" for="rationale">Why? <span class="muted">(300 characters; the sparring partner reads it)</span></label>
         <textarea id="rationale" maxlength="300"></textarea>
         <div class="count"><span id="rCount">0</span> / 300</div>
-        <div class="actions" style="margin-top:14px"><button class="btn" type="submit" id="saveBtn" disabled>Submit decision</button></div>
+        <div class="mt2 actions"><button class="btn" type="submit" id="saveBtn" disabled>Submit decision</button></div>
         <p class="status" id="saveNote" role="status"></p>
       </form>
 
       <form id="sparForm" class="panel" hidden>
         <h3>Three questions</h3>
-        <p class="muted" style="margin:4px 0 0;font-size:14px">From a skeptical senior grantmaker. It has not seen what happened either.</p>
-        <div class="wait" id="sparWait"><span class="dot"></span><span>Reading your decision...</span></div>
+        <div class="who"><span class="av" aria-hidden="true">SG</span><span>Senior grantmaker<br><span class="small muted">Skeptical, and has not seen what happened either</span></span></div>
+        <div class="wait" id="sparWait" role="status"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="small muted">Reading your decision...</span></div>
         <ol class="qs" id="sparQs" aria-live="polite"></ol>
-        <p class="status" id="sparNote"></p>
+        <p class="status mb1" id="sparNote"></p>
         <fieldset><legend>Revise once, if they changed your mind</legend>
           <p class="q" id="qDelivered2">Delivered its main output within 12 months?</p>
           <p class="was" id="wasDelivered"></p>
           <div class="slider"><input type="range" id="rDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered2"><output id="orDelivered" for="rDelivered">50%</output></div>
-          <p class="q" id="qFollow2" style="margin-top:14px">Raised further funding within 18 months?</p>
+          <p class="mt2 q" id="qFollow2">Raised further funding within 18 months?</p>
           <p class="was" id="wasFollow"></p>
           <div class="slider"><input type="range" id="rFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow2"><output id="orFollow" for="rFollow">50%</output></div>
         </fieldset>
@@ -244,20 +396,21 @@ tr.you td{font-weight:600}
   </div></div>
 
   <div class="band" id="revealView" hidden><div class="wrap">
-    <p class="muted" style="margin:0 0 6px" id="rvKicker">The reveal</p>
+    <p class="kicker muted" id="rvKicker">The reveal</p>
     <h2 id="rvTitle">Title</h2>
-    <p style="margin:8px 0 0"><a id="rvLink" href="#" target="_blank" rel="noopener">See the project on Manifund</a></p>
+    <p class="mt1 mb0"><a id="rvLink" href="#" target="_blank" rel="noopener">See the project on Manifund</a></p>
+    <div class="verdict" id="rvVerdict" role="status"></div>
     <div class="rv">
-      <div class="card"><div class="k">The regrantors</div><div class="v" id="rvDecision">Funded</div><p id="rvDecisionNote"></p><p id="rvMatch" style="font-weight:600"></p></div>
-      <div class="card"><div class="k">Delivered within 12 months</div><div class="v" id="rvDelivered">Yes</div><span class="src" id="rvDeliveredSrc">automatic proxy</span><p id="rvDeliveredNote"></p><p id="rvDeliveredEv"></p></div>
-      <div class="card"><div class="k">Further funding within 18 months</div><div class="v" id="rvFollow">No</div><span class="src" id="rvFollowSrc">automatic proxy</span><p id="rvFollowNote"></p><p id="rvFollowEv"></p></div>
+      <div class="card gauge-card"><div class="k"><i class="lamp" id="rvDecisionLamp"></i>The regrantors</div><div class="v" id="rvDecision">Funded</div><p id="rvDecisionNote"></p></div>
+      <div class="card gauge-card"><div class="k"><i class="lamp" id="rvDeliveredLamp"></i>Delivered within 12 months</div><div class="v" id="rvDelivered">Yes</div><span class="src" id="rvDeliveredSrc">automatic proxy</span><p id="rvDeliveredNote"></p><p id="rvDeliveredEv"></p></div>
+      <div class="card gauge-card"><div class="k"><i class="lamp" id="rvFollowLamp"></i>Further funding within 18 months</div><div class="v" id="rvFollow">No</div><span class="src" id="rvFollowSrc">automatic proxy</span><p id="rvFollowNote"></p><p id="rvFollowEv"></p></div>
     </div>
     <div class="rvcols">
       <div>
         <h3>Your score on this case</h3>
-        <p class="muted" style="margin:6px 0 0;font-size:14px" id="rvScoreNote">Brier score: lower is better; always answering 50% scores 0.25.</p>
+        <p class="muted small mt1" id="rvScoreNote"></p>
         <div class="bars" id="rvBars"></div>
-        <p class="muted" style="font-size:13px;margin-top:12px" id="rvClaudeNote"></p>
+        <p class="small mt2 muted" id="rvClaudeNote"></p>
       </div>
       <div>
         <h3>Why the regrantors decided as they did</h3>
@@ -265,62 +418,110 @@ tr.you td{font-weight:600}
         <details id="rvCommunityWrap"><summary>Comments from others on Manifund</summary><div id="rvCommunity"></div></details>
       </div>
     </div>
-    <div class="actions" style="margin-top:32px"><button class="btn" type="button" id="nextBtn">Next case</button></div>
+    <div class="mt4 actions"><button class="btn" type="button" id="nextBtn">Next case</button></div>
   </div></div>
 </section>
 
-<section id="board" class="band" hidden><div class="wrap">
-  <p class="muted" style="margin:0 0 6px" id="bdKicker">Practice</p>
-  <h2 id="bdTitle">Your scoreboard</h2>
-  <div class="figs">
-    <div class="card"><div class="k">Brier score</div><div class="v" id="bdBrier">-</div><p>Lower is better; 0.25 is always saying 50%.</p></div>
-    <div class="card"><div class="k">Skill vs base rate</div><div class="v" id="bdSkill">-</div><p>Above 0 beats knowing only how often things happen.</p></div>
-    <div class="card"><div class="k">Same call as regrantors</div><div class="v" id="bdAgree">-</div><p id="bdAgreeNote"></p></div>
-    <div class="card"><div class="k">Effect of sparring</div><div class="v" id="bdRev">-</div><p id="bdRevNote"></p></div>
+<section id="transition" class="band" hidden><div class="wrap">
+  <div class="panel narrow">
+    <h2>Practice complete.</h2>
+    <div class="trio" id="trTrio"></div>
+    <p class="mt3">From here on, cases are scored and you won't see outcomes. Take your time.</p>
+    <div class="actions"><button class="btn" type="button" id="trScreening">Start screening</button><button class="btn ghost" type="button" id="trRedo">Redo practice</button></div>
+    <p class="small mt2 mb0"><button type="button" class="linkbtn" id="trResults">See your Practice results</button></p>
   </div>
-  <div class="bcols">
-    <div>
-      <h3>Everyone on the same cases</h3>
-      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="bdRows"></tbody></table></div>
-      <p class="muted" style="font-size:13px" id="bdRowsNote"></p>
-      <h3 style="margin-top:28px">Your profile</h3>
-      <div class="labels" id="bdLabels"></div>
-      <p id="bdProfileNote" style="margin:10px 0 0"></p>
+</div></section>
+
+<section id="results" class="band" hidden><div class="wrap">
+  <p class="kicker" id="resKicker">Your results</p>
+  <h2 id="resTitle">Your results</h2>
+  <p class="lead" id="resLead"></p>
+
+  <h3 class="mt4">Screening results (your score)</h3>
+  <div class="tiles" id="resTiles"></div>
+  <p class="small muted mt1" id="resScreenNote"></p>
+  <div class="practice-line" id="resPracticeWrap">
+    <h4>Practice results (not scored)</h4>
+    <div class="row"><div id="resPracticeGauge"></div><p class="small mb0" id="resPractice"></p></div>
+  </div>
+
+  <h3 class="mt4">Case by case</h3>
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="Show cases">
+      <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-filter="screening" aria-pressed="false">Screening</button>
+      <button type="button" class="chip" data-filter="practice" aria-pressed="false">Practice</button>
+      <button type="button" class="chip" data-filter="disagree" aria-pressed="false">Where you disagreed</button>
     </div>
-    <div>
+    <div class="toolbar-end">
+      <button type="button" class="btn ghost" id="csvBtn">Download results (CSV)</button>
+    </div>
+  </div>
+  <p class="status" id="csvNote" role="status"></p>
+  <div class="table-wrap">
+    <table id="resTable">
+      <thead><tr>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="title">Case</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="type">Type</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="call">Your call</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="funder">Funder decision</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="delivered">Delivered?</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="follow">Follow-on funding?</button></th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="verdict">Verdict</button></th>
+        <th>Evidence</th>
+      </tr></thead>
+      <tbody id="resRows"></tbody>
+    </table>
+  </div>
+  <p class="small muted mt1" id="resTableNote">Select a row to see what happened and every evidence link.</p>
+
+  <div class="charts mt4">
+    <div class="panel">
+      <h3>Your calls against what happened</h3>
+      <p class="small muted mt1" id="x2Caption"></p>
+      <div class="x2" id="resX2"></div>
+      <p class="small muted mt1 mb0" id="x2Note"></p>
+    </div>
+    <div class="panel">
       <h3>Calibration</h3>
-      <p class="muted" style="margin:6px 0 0;font-size:14px">Each dot is a group of your forecasts: how often those things came true against what you said. On the diagonal is well calibrated. Grey dots have fewer than 10 forecasts.</p>
-      <svg id="calSvg" role="img" aria-label="Calibration chart"></svg>
-      <h3 style="margin-top:24px">Your calls against what happened</h3>
-      <div class="x2" id="bdX2"></div>
-      <p class="muted" style="font-size:13px" id="bdX2Note"></p>
+      <p class="small muted mt1" id="calCaption"></p>
+      <svg id="calSvg" role="img" aria-label="Calibration chart: your stated chance a project delivers against the share that delivered"></svg>
+      <p class="small muted mt1 mb0" id="calNote"></p>
     </div>
   </div>
-  <div class="actions" style="margin-top:32px"><button class="btn" type="button" id="boardHome">Back to start</button></div>
+
+  <details class="mt3" id="compareWrap">
+    <summary>Your forecasts compared with Claude and simple baselines (Practice)</summary>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="bdRows"></tbody></table></div>
+    <p class="small muted mt1">Brier scores on your Practice cases, lower is better. Skill compares each with the base rate on the same cases: above 0 beats knowing only how often things happen. Outcomes are automatic checks unless verified by hand.</p>
+    <h4 class="mt3">Your profile</h4>
+    <div class="labels" id="bdLabels"></div>
+    <p class="mt1 mb0" id="bdProfileNote"></p>
+  </details>
+
+  <div class="actions mt4" id="resActions"><button class="btn" type="button" id="resHome">Back to start</button><button class="btn ghost" type="button" id="resReset" hidden>Reset practice</button><button class="btn ghost" type="button" id="resReport" hidden>Back to the Screening report</button></div>
 </div></section>
 
 <section id="report" class="band" hidden><div class="wrap">
-  <p class="muted" style="margin:0 0 6px">For the funder</p>
+  <p class="kicker muted">For the funder</p>
   <h2>Screening report</h2>
   <p class="lead" id="rpNote">Loading...</p>
   <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Brier</th><th class="num">Skill</th><th class="num">Same call as regrantors</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
-  <div id="rpDetail" hidden style="margin-top:32px">
+  <div id="rpDetail" hidden class="mt4">
     <h3 id="rpName">Candidate</h3>
     <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpCases"></tbody></table></div>
-    <h3 style="margin-top:24px">On the same cases</h3>
+    <h3 class="mt3">On the same cases</h3>
     <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
-    <div class="actions"><button class="btn" type="button" id="rpCopy">Copy report as text</button></div>
+    <div class="actions"><button class="btn" type="button" id="rpOpen">Open full results</button><button class="btn ghost" type="button" id="rpCopy">Copy report as text</button></div>
     <p class="status" id="rpCopyNote" role="status"></p>
   </div>
-  <div class="actions" style="margin-top:32px"><button class="btn ghost" type="button" id="reportHome">Back to start</button></div>
+  <div class="mt4 actions"><button class="btn ghost" type="button" id="reportHome">Back to start</button></div>
 </div></section>
-
-<section id="done" class="band" hidden><div class="wrap">
-  <div class="big" id="doneCount">20</div>
-  <h2>cases complete</h2>
-  <p class="lead" id="doneText">You have finished this set.</p>
-  <div class="actions"><button class="btn" type="button" id="homeBtn">Back to start</button></div>
-</div></section>
+<dialog id="dlg" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
+  <h3 id="dlgTitle">Reset practice?</h3>
+  <p id="dlgBody" class="mt1">This clears your practice answers. Your screening answers are kept.</p>
+  <div class="actions"><button class="btn ghost" type="button" id="dlgCancel">Cancel</button><button class="btn danger" type="button" id="dlgOk">Reset practice</button></div>
+</dialog>
 
 <script src="scoring.js"></script>
 <script>
@@ -335,10 +536,39 @@ const CAT = {technical: 'Technical research', governance: 'Governance and policy
 const QS = ['delivered', 'follow_on'];
 
 let state = {player: null, forecasts: {}};
-let db = null, uid = null, sample = null, dirty = false, cur = null, editor = false;
+let db = null, uid = null, sample = null, dirty = false, cur = null, editor = false, openedAt = null;
 
 function local(get, val) {
   try { if (get) return JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.setItem(KEY, JSON.stringify(val)); } catch (e) { return null; }
+}
+/* Practice answers saved before the last reset are dropped wherever they are read from */
+const isPracticeId = id => { const c = CASES.find(x => x.id === id); return !!c && !c.holdout; };
+function dropReset(fs, resetAt) {
+  if (!resetAt) return fs;
+  for (const [id, f] of Object.entries(fs)) {
+    const practice = f.mode ? f.mode === 'practice' : isPracticeId(id);
+    if (practice && (f.updated_at || f.created_at || '') <= resetAt) delete fs[id];
+  }
+  return fs;
+}
+function confirmDialog() {
+  const d = $('dlg');
+  return new Promise(resolve => {
+    const done = v => { d.close(); $('dlgOk').onclick = $('dlgCancel').onclick = d.oncancel = null; resolve(v); };
+    $('dlgOk').onclick = () => done(true); $('dlgCancel').onclick = () => done(false);
+    d.oncancel = e => { e.preventDefault(); done(false); };
+    d.showModal(); $('dlgCancel').focus();
+  });
+}
+async function resetPractice() {
+  if (!(await confirmDialog())) return;
+  for (const c of CASES) if (!c.holdout) delete state.forecasts[c.id];
+  for (const [id, f] of Object.entries(state.forecasts)) if (f.mode === 'practice') delete state.forecasts[id];
+  state.practice_reset_at = new Date().toISOString();
+  state.player = Object.assign({}, state.player || {name: $('playerName').value.trim() || 'Player', namesHidden: $('namesHidden').checked, created_at: state.practice_reset_at}, {mode: 'practice'});
+  cur = null; openedAt = null; dirty = false;
+  await persist();
+  next();
 }
 const setFor = () => CASES.filter(c => state.player && c.holdout === (state.player.mode === 'screening'));
 const isDone = f => f && f.stage === 'done';
@@ -349,7 +579,8 @@ async function persist() {
   if (!db || !uid || !state.player) return;
   try {
     await db.doc('players/' + uid).set({display_name: state.player.name, mode: state.player.mode,
-      names_hidden: state.player.namesHidden, created_at: state.player.created_at, forecasts: state.forecasts});
+      names_hidden: state.player.namesHidden, created_at: state.player.created_at, forecasts: state.forecasts,
+      practice_reset_at: state.practice_reset_at || null});
   } catch (err) {
     db = null;  /* e.g. a view-only share cannot write: carry on in this browser */
     $('storeNote').textContent = 'Your account could not save these, so they are kept in this browser only.';
@@ -357,7 +588,7 @@ async function persist() {
 }
 
 /* proposal text: light Markdown into DOM nodes, text only */
-function clean(s) { return s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/[*_`]{1,3}([^*_`]+)[*_`]{1,3}/g, '$1').replace(/\\([\\`*_{}\[\]()#+\-.!])/g, '$1'); }
+function clean(s) { return s.replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/[*_`]{1,3}([^*_`]+)[*_`]{1,3}/g, '$1').replace(/\\([\\`*_{}\[\]()#+\-.!])/g, '$1'); }
 function renderProse(el, text) {
   el.replaceChildren();
   let list = null;
@@ -381,23 +612,70 @@ function renderProse(el, text) {
 }
 function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
 
-function show(view) { for (const v of ['start', 'play', 'done', 'board', 'report']) $(v).hidden = v !== view; window.scrollTo(0, 0); }
+/* screens and URLs: #/start, #/practice, #/screening, #/results, #/report. Each screen change adds a
+   history entry, so the browser's back and forward buttons move between screens. */
+const VIEWS = ['start', 'play', 'transition', 'results', 'report'];
+const routeOf = view => view === 'play' ? (state.player && state.player.mode) || 'practice' : view === 'transition' ? 'practice-complete' : view;
+function show(view) {
+  for (const v of VIEWS) $(v).hidden = v !== view;
+  window.scrollTo(0, 0);
+  const hash = '#/' + routeOf(view);
+  try { if (location.hash !== hash) history[location.hash ? 'pushState' : 'replaceState'](null, '', hash); } catch (err) { /* sandboxed: screens still work */ }
+}
+function goStart() { renderStart(); show('start'); }
+/* open the screen a URL names; a finished set never bounces the player straight back to results */
+function route() {
+  const r = (location.hash.match(/^#\/([\w-]+)/) || [])[1] || 'start';
+  if ((r === 'practice' || r === 'screening') && state.player) {
+    const list = CASES.filter(c => c.holdout === (r === 'screening'));
+    if (list.every(c => isDone(state.forecasts[c.id]))) { renderStart(); for (const v of VIEWS) $(v).hidden = v !== 'start'; history.replaceState(null, '', '#/start'); return; }
+    state.player.mode = r; next(); return;
+  }
+  if (r === 'results' && CASES.some(c => isDone(state.forecasts[c.id]))) { openMyResults(); return; }
+  if (r === 'report') { renderReport(); return; }
+  if (r === 'practice-complete' && practiceComplete()) { renderTransition(); return; }
+  goStart();
+}
+window.addEventListener('popstate', () => { if (CASES.length) route(); });
 function showPlay(part) {
   $('caseView').hidden = part === 'reveal'; $('revealView').hidden = part !== 'reveal';
   $('decisionForm').hidden = part !== 'decide'; $('sparForm').hidden = part !== 'spar';
-  show('play');
+  show('play'); setStages(part); updateRead();
 }
+
+/* the pre-flight checklist in the sticky bar: Read, Decide, Spar, Reveal (no Reveal in Screening) */
+function setStages(part) {
+  const at = part === 'decide' ? (($('fundYes').checked || $('fundNo').checked) ? 1 : 0) : ['read', 'decide', 'spar', 'reveal'].indexOf(part);
+  document.querySelectorAll('.stages li').forEach((li, i) => {
+    li.className = i < at ? 'done' : i === at ? 'now' : '';
+    if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  });
+}
+
+/* thin line under the bar: how far down the proposal the reader has scrolled */
+function updateRead() {
+  const fill = $('readFill');
+  if ($('play').hidden || $('caseView').hidden) { fill.style.width = '0'; return; }
+  const r = $('caseView').querySelector('article').getBoundingClientRect(), top = $('play').querySelector('.bar').offsetHeight;
+  const span = r.height - (innerHeight - top);
+  const p = span <= 0 ? 1 : Math.min(1, Math.max(0, (top - r.top) / span));
+  fill.style.width = (p * 100) + '%';
+}
+addEventListener('scroll', updateRead, {passive: true});
+addEventListener('resize', updateRead);
 
 function renderStart() {
   $('nPractice').textContent = CASES.filter(c => !c.holdout).length;
   $('nScreening').textContent = CASES.filter(c => c.holdout).length;
+  for (const n of document.querySelectorAll('[data-n]')) n.textContent = CASES.filter(c => c.holdout === (n.dataset.n === 'screening')).length;
   if (state.player) {
     $('playerName').value = state.player.name;
     $('namesHidden').checked = state.player.namesHidden;
     $(state.player.mode === 'screening' ? 'modeScreening' : 'modePractice').checked = true;
   }
   $('startBtn').textContent = Object.keys(state.forecasts).length ? 'Continue' : 'Start';
-  $('boardBtn').hidden = !practiceDone().length;
+  $('boardBtn').hidden = !CASES.some(c => isDone(state.forecasts[c.id]));
+  $('resetStartWrap').hidden = !CASES.some(c => !c.holdout && state.forecasts[c.id]);
   $('reportBtn').hidden = !editor;
   const rows = CASES.filter(c => state.forecasts[c.id]);
   $('savedWrap').hidden = !rows.length;
@@ -405,7 +683,7 @@ function renderStart() {
   for (const c of rows) {
     const f = state.forecasts[c.id], tr = document.createElement('tr');
     const fin = f.revised ? f.revised_p : f.p;
-    [c.id.replace('case-', '#'), c.holdout ? 'Screening' : 'Practice', f.fund ? 'Fund' : 'Pass', pct(fin.delivered), pct(fin.follow_on)]
+    [c.id.replace('case-', '#'), c.holdout ? 'Screening' : 'Practice', f.fund ? 'Fund' : "Don't fund", pct(fin.delivered), pct(fin.follow_on)]
       .forEach((v, i) => tr.append(el('td', v, i > 2 ? 'num' : '')));
     tb.append(tr);
   }
@@ -415,6 +693,8 @@ function header(list, i) {
   $('progressLabel').textContent = `Case ${i + 1} of ${list.length}`;
   $('progressFill').style.width = (100 * i / list.length) + '%';
   $('modeLabel').textContent = state.player.mode === 'screening' ? 'Screening' : 'Practice';
+  $('modeLabel').className = 'mode-chip ' + state.player.mode;
+  document.querySelector('.stages [data-s=reveal]').hidden = state.player.mode === 'screening';
 }
 
 /* the next case that is not finished; resumes mid-case at the sparring step */
@@ -423,7 +703,11 @@ function next() {
   if (i === -1) { finish(); return; }
   cur = list[i]; header(list, i);
   const c = cur, hidden = state.player.namesHidden;
+  const badge = $('caseBadge'); badge.replaceChildren();
+  badge.className = 'case-badge' + (c.holdout ? ' screening' : '');
+  badge.append(el('b', c.holdout ? 'SCREENING' : 'PRACTICE'), c.holdout ? ' · Scored · Outcomes go to the funder' : ' · Not scored · You\'ll see the outcome after you answer');
   $('caseCat').textContent = CAT[c.category] || 'Other';
+  $('caseCat').dataset.cat = CAT[c.category] ? c.category : 'other';
   $('caseTitle').textContent = hidden ? c.title_hidden : c.title;
   $('caseDate').textContent = fmtDate(c.posted_date);
   $('caseAsk').textContent = money(c.ask_usd);
@@ -435,6 +719,7 @@ function next() {
   $('fundYes').checked = false; $('fundNo').checked = false;
   $('pDelivered').value = 50; $('pFollow').value = 50; $('rationale').value = '';
   $('saveNote').textContent = '';
+  openedAt = new Date().toISOString();
   dirty = false; syncForm(); showPlay('decide');
 }
 
@@ -444,6 +729,14 @@ function syncForm() {
   $('orDelivered').textContent = $('rDelivered').value + '%';
   $('orFollow').textContent = $('rFollow').value + '%';
   $('rCount').textContent = $('rationale').value.length;
+  /* sliders: filled track, and the value turns slate away from 50% and ochre at the extremes */
+  for (const id of ['pDelivered', 'pFollow', 'rDelivered', 'rFollow']) {
+    const r = $(id), v = +r.value, out = r.nextElementSibling;
+    r.style.setProperty('--v', v + '%');
+    out.className = v <= 15 || v >= 85 ? 'ext' : v !== 50 ? 'lean' : '';
+    out.title = v <= 15 || v >= 85 ? 'Very confident: make sure the evidence supports it' : '';
+  }
+  if (!$('play').hidden && !$('caseView').hidden && !$('decisionForm').hidden) setStages('decide');
   $('saveBtn').disabled = !($('fundYes').checked || $('fundNo').checked);
   const f = cur && state.forecasts[cur.id];
   if (f && f.p) {
@@ -476,10 +769,17 @@ Rules: you know nothing about what happened after the proposal was posted; never
 <rationale>${f.rationale || '(none given)'}</rationale>`;
 }
 
+/* questions as speech bubbles; updated in place while streaming, so each bubble animates in once */
 function showQuestions(text) {
-  const ol = $('sparQs'); ol.replaceChildren();
-  const lines = text.split('\n').map(s => s.replace(/^\s*(\d+[.)]|[-*])\s*/, '').trim()).filter(Boolean);
-  for (const q of lines.slice(0, 3)) ol.append(el('li', clean(q)));
+  const ol = $('sparQs');
+  const lines = text.split('\n').map(s => s.replace(/^\s*(\d+[.)]|[-*])\s*/, '').trim()).filter(Boolean).slice(0, 3);
+  lines.forEach((q, i) => {
+    const t = clean(q);
+    let li = ol.children[i];
+    if (!li) { li = el('li'); ol.append(li); }
+    if (li.textContent !== t) li.textContent = t;
+  });
+  while (ol.children.length > lines.length) ol.lastElementChild.remove();
 }
 
 async function startSpar() {
@@ -519,6 +819,7 @@ function outcomeCard(key, id) {
   const v = $(id);
   v.textContent = o.value === null ? 'Unresolved' : o.value ? 'Yes' : 'No';
   v.className = 'v ' + (o.value === null ? 'na' : o.value ? 'yes' : 'no');
+  $(id + 'Lamp').className = 'lamp ' + (o.value === null ? 'na' : o.value ? 'yes' : 'no');
   $(id + 'Src').textContent = o.source === 'verified' ? 'verified by hand' : 'automatic proxy';
   $(id + 'Note').textContent = o.note || '';
   const ev = $(id + 'Ev'); ev.replaceChildren();
@@ -533,12 +834,18 @@ function reveal() {
   $('rvKicker').textContent = state.player.namesHidden ? 'The reveal: this was' : 'The reveal';
   $('rvTitle').textContent = c.title;
   $('rvLink').href = /^https:\/\//.test(r.url) ? r.url : '#';
-  $('rvDecision').textContent = d.funded ? 'Funded' : 'Passed';
+  $('rvDecision').textContent = d.funded ? 'Funded' : 'Not funded';
   $('rvDecision').className = 'v ' + (d.funded ? 'yes' : 'no');
+  $('rvDecisionLamp').className = 'lamp ' + (d.funded ? 'yes' : 'no');
   $('rvDecisionNote').textContent = d.funded
     ? `${money(d.amount_usd)} raised, ${money(d.regrantor_usd)} from regrantors (${d.funders.join(', ') || 'unnamed'})${d.crowd_usd ? ` and ${money(d.crowd_usd)} from other donors` : ''}.`
     : 'It never reached its minimum. A regrantor looked at it and did not back it.';
-  $('rvMatch').textContent = f.fund === d.funded ? 'You made the same call.' : `You chose to ${f.fund ? 'fund' : 'pass'}: a different call.`;
+  const same = f.fund === d.funded, vd = $('rvVerdict');
+  vd.className = 'verdict ' + (same ? 'same' : 'diff');
+  vd.replaceChildren(el('b', same ? 'Same call as the regrantors \u2713' : 'You called it differently'),
+    el('span', same ? `You chose ${f.fund ? 'Fund' : 'Don\'t fund'}, and so did they.` : `You chose ${f.fund ? 'Fund' : 'Don\'t fund'}; the regrantors ${d.funded ? 'funded it' : 'did not fund it'}. What happened next is below.`));
+  /* restart the entrance animations for this case */
+  for (const n of [vd, ...document.querySelectorAll('#revealView .gauge-card')]) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
   outcomeCard('delivered', 'rvDelivered'); outcomeCard('follow_on', 'rvFollow');
 
   const b = r.baselines, rows = [];
@@ -551,11 +858,13 @@ function reveal() {
   if (scored[0].s === null) {
     $('rvScoreNote').textContent = 'Neither outcome is resolved yet for this case, so it is not scored.';
   } else {
-    $('rvScoreNote').textContent = 'Brier score: lower is better; always answering 50% scores 0.25.';
+    $('rvScoreNote').textContent = 'Longer bars are better: each bar is 1 minus the Brier score, and the dashed line is always answering 50%. Numbers are Brier scores, where lower is better.';
+    const best = Math.min(...scored.map(x => x.s));
     for (const x of scored) {
       const row = el('div', null, 'brow' + (x.you ? ' you' : ''));
-      const t = el('div', null, 't'), s = el('span'); s.style.width = Math.min(100, x.s * 100) + '%'; t.append(s);
-      row.append(el('span', x.name), t, el('span', x.s.toFixed(2), 'n'));
+      const t = el('div', null, 't'), sp = el('span'); sp.style.width = Math.max(0, Math.min(100, (1 - x.s) * 100)) + '%'; t.append(sp, el('i'));
+      const name = el('span', x.name); if (x.s === best) name.append(el('span', 'Best', 'best'));
+      row.append(name, t, el('span', x.s.toFixed(2), 'n'));
       bars.append(row);
     }
   }
@@ -579,16 +888,6 @@ function reveal() {
     cm.append(q);
   }
   showPlay('reveal');
-}
-
-function finish() {
-  if (state.player.mode === 'practice') { renderBoard(); return; }
-  const list = setFor();
-  $('doneCount').textContent = list.filter(c => isDone(state.forecasts[c.id])).length;
-  $('doneText').textContent = state.player.mode === 'screening'
-    ? 'You have finished the screening set. Your answers are saved for the funder\'s report.'
-    : 'You have finished the practice set. Your overall scores and calibration chart arrive in the next build.';
-  show('done');
 }
 
 /* scoreboard and report helpers */
@@ -625,69 +924,331 @@ function fillCompare(tbody, rows) {
   }
 }
 
-function drawCal(svg, items) {
+function drawCal(svg, items, labels = {x: 'You said', y: 'Came true'}) {
   const cal = S.calibration(items), W = Math.max(svg.clientWidth || 320, 260), H = Math.round(W * 0.8);
-  const m = {l: 44, r: 12, t: 12, b: 40}, w = W - m.l - m.r, h = H - m.t - m.b;
+  const m = {l: 72, r: 28, t: 24, b: 48}, w = W - m.l - m.r, h = H - m.t - m.b;
   const X = v => m.l + v * w, Y = v => m.t + (1 - v) * h, NS = 'http://www.w3.org/2000/svg';
   const mk = (tag, at, text) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (text != null) n.textContent = text; return n; };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
   for (const v of [0, .2, .4, .6, .8, 1]) {
-    svg.append(mk('line', {x1: X(v), x2: X(v), y1: Y(0), y2: Y(1), stroke: 'var(--line)'}), mk('line', {x1: X(0), x2: X(1), y1: Y(v), y2: Y(v), stroke: 'var(--line)'}));
-    svg.append(mk('text', {x: X(v), y: H - m.b + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)'}, pct(v)));
-    svg.append(mk('text', {x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--soft)'}, pct(v)));
+    svg.append(mk('line', {x1: X(v), x2: X(v), y1: Y(0), y2: Y(1), stroke: 'var(--border)'}), mk('line', {x1: X(0), x2: X(1), y1: Y(v), y2: Y(v), stroke: 'var(--border)'}));
+    svg.append(mk('text', {x: X(v), y: H - m.b + 18, 'text-anchor': 'middle', 'font-size': 14, fill: 'var(--text-2)'}, pct(v)));
+    svg.append(mk('text', {x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 14, fill: 'var(--text-2)'}, pct(v)));
   }
-  svg.append(mk('line', {x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: 'var(--soft)', 'stroke-dasharray': '4 4'}));
-  svg.append(mk('text', {x: X(.5), y: H - 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)'}, 'You said'));
-  svg.append(mk('text', {x: 12, y: Y(.5), 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)', transform: `rotate(-90 12 ${Y(.5)})`}, 'Came true'));
+  svg.append(mk('line', {x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: 'var(--text-2)', 'stroke-dasharray': '4 4'}));
+  svg.append(mk('text', {x: X(.5), y: H - 4, 'text-anchor': 'middle', 'font-size': 14, fill: 'var(--text-2)'}, labels.x));
+  svg.append(mk('text', {x: 16, y: Y(.5), 'text-anchor': 'middle', 'font-size': 14, fill: 'var(--text-2)', transform: `rotate(-90 16 ${Y(.5)})`}, labels.y));
   for (const b of cal) {
     if (!b.n) continue;
     const grey = b.n < 10, cx = X(b.meanP), cy = Y(b.share);
-    svg.append(mk('circle', {cx, cy, r: 7 + Math.min(b.n, 20) / 2, fill: grey ? 'var(--soft)' : 'var(--hot)', 'fill-opacity': grey ? .5 : .9}));
-    svg.append(mk('text', {x: cx, y: cy - 12 - Math.min(b.n, 20) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)'}, 'n=' + b.n));
+    svg.append(mk('circle', {cx, cy, r: 7 + Math.min(b.n, 20) / 2, fill: grey ? 'var(--text-2)' : 'var(--accent)', 'fill-opacity': grey ? .5 : .9}));
+    svg.append(mk('text', {x: cx, y: cy - 12 - Math.min(b.n, 20) / 2, 'text-anchor': 'middle', 'font-size': 14, fill: 'var(--text)'}, 'n=' + b.n));
   }
 }
 
 let calItems = [];
-const calObserver = new ResizeObserver(() => { if (!$('board').hidden) drawCal($('calSvg'), calItems); });
+const calObserver = new ResizeObserver(() => { if (!$('results').hidden) drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'}); });
 calObserver.observe($('calSvg'));
 
-function renderBoard() {
-  const list = CASES.filter(c => !c.holdout && c.reveal && isDone(state.forecasts[c.id])).map(c => ({c, f: state.forecasts[c.id]}));
-  const n = list.length;
-  $('bdTitle').textContent = `Your scoreboard after ${n} case${n === 1 ? '' : 's'}`;
-  const {base, rows} = evalRows(list, x => x.c.reveal.outcomes, x => x.c.reveal.baselines);
-  const you = rows[0], before = rows[1];
-  $('bdBrier').textContent = f2(you.b.overall);
-  $('bdSkill').textContent = f2(you.skill);
-  const dec = S.decisions(list.map(x => ({fund: x.f.fund, expert: x.c.reveal.decision.funded, good: x.c.reveal.outcomes.delivered.value})));
-  $('bdAgree').textContent = pctOrDash(dec.agreeRate);
-  $('bdAgreeNote').textContent = `You funded ${pctOrDash(dec.fundRate)}; the regrantors funded ${pctOrDash(dec.expertRate)}.`;
-  const delta = you.b.overall !== null && before.b.overall !== null ? you.b.overall - before.b.overall : null;
-  const revised = list.filter(x => x.f.revised).length;
-  $('bdRev').textContent = delta === null ? '-' : (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta).toFixed(3);
-  $('bdRevNote').textContent = `You revised on ${revised} of ${n} cases. A minus means revising improved your Brier score.`;
-  fillCompare($('bdRows'), rows);
-  $('bdRowsNote').textContent = 'Brier scores, lower is better. Skill compares each with the base rate on the same cases. Outcomes are automatic proxies unless hand-checked.';
-  const pr = S.profile(you.items, list.map(x => ({fund: x.f.fund, good: x.c.reveal.outcomes.delivered.value})), base);
-  const lab = $('bdLabels'); lab.replaceChildren();
-  if (n < 10) { $('bdProfileNote').textContent = `Your profile appears after 10 cases (${n} so far).`; }
-  else {
-    for (const l of pr.labels) lab.append(el('span', l));
-    const names = {delivered: 'delivery', follow_on: 'follow-on funding'};
-    $('bdProfileNote').textContent = (pr.labels.length ? '' : 'No warning signs: neither over- nor underconfident, neither generous nor strict. ') + (pr.strongest ? `Strongest on ${names[pr.strongest]}.` : '');
+/* results screen: one renderer for the player's own results and, for editors, a candidate's */
+const CASE_MIN_CAP = 60;  /* minutes: a case left open overnight should not count as hours of work */
+const yesNo = v => v === true ? 'yes' : v === false ? 'no' : v === null ? 'unclear' : 'na';
+const YN_TEXT = {yes: '✓ Yes', no: '✕ No', unclear: '? Unclear', na: 'Not available', hidden: 'Not shown'};
+const YN_CLASS = {yes: 'st-yes', no: 'st-no', unclear: 'st-unc', na: 'na', hidden: 'na'};
+const VERDICT_CLASS = {'Good call': 'st-yes', 'Missed': 'st-no', 'Funded a miss': 'st-no', 'Unclear': 'st-unc', 'Not shown': 'na'};
+function verdictOf(fund, delivered) {
+  if (delivered === undefined) return 'Not shown';
+  if (delivered === null) return 'Unclear';
+  if (fund === delivered) return 'Good call';
+  return fund ? 'Funded a miss' : 'Missed';
+}
+function minutesOf(f) {
+  if (!f.opened_at || !f.updated_at) return null;
+  const m = (Date.parse(f.updated_at) - Date.parse(f.opened_at)) / 60000;
+  return m >= 0 ? Math.min(m, CASE_MIN_CAP) : null;
+}
+const fmtMin = m => m === null ? 'Not available' : m < 1 ? 'Under a minute' : m < 90 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' hours';
+
+/* one row per finished case. answers: {caseId: holdout answer} for editors, else null */
+function resultRows(forecasts, answers) {
+  const rows = [];
+  for (const c of CASES) {
+    const f = forecasts[c.id];
+    if (!isDone(f)) continue;
+    const p = finalP(f), screening = !!c.holdout;
+    const src = screening ? (answers && answers[c.id]) : c.reveal;
+    const r = {id: c.id, type: screening ? 'Screening' : 'Practice', fund: f.fund, p, f, minutes: minutesOf(f),
+               title: c.title, titleShown: c.title_hidden, url: null, hidden: !src,
+               funded: undefined, amount: null, delivered: undefined, follow: undefined, out: null};
+    if (src) {
+      const o = src.outcomes;
+      r.url = /^https:\/\//.test(src.url) ? src.url : null;
+      r.title = src.title || c.title;
+      r.funded = screening ? src.funded : src.decision.funded;
+      r.amount = screening ? null : (src.decision.funded ? src.decision.amount_usd : 0);
+      r.delivered = o.delivered.value; r.follow = o.follow_on.value; r.out = o;
+      r.base = src.baselines ? src.baselines.base_rate : null;
+    }
+    r.verdict = verdictOf(r.fund, r.delivered);
+    r.disagree = r.funded !== undefined && r.fund !== r.funded;
+    rows.push(r);
   }
-  const x2 = $('bdX2'); x2.replaceChildren();
-  const cell = (k, v) => { const d = el('div'); d.append(el('b', String(v)), k); return d; };
-  x2.append(el('div', '', 'h'), el('div', 'Delivered', 'h'), el('div', 'Did not deliver', 'h'),
-            el('div', 'Funded', 'h'), cell('good calls', dec.fundGood), cell('misses', dec.fundBad),
-            el('div', 'Passed', 'h'), cell('missed chances', dec.passGood), cell('good calls', dec.passBad));
-  $('bdX2Note').textContent = `${n - dec.judged} case${n - dec.judged === 1 ? '' : 's'} with delivery unresolved are left out. Projects delivered on ${pctOrDash(dec.goodRate)} of the rest.`;
-  calItems = you.items;
-  show('board'); drawCal($('calSvg'), calItems);
+  return rows;
+}
+const funderText = r => r.funded === undefined ? 'Not shown' : r.funded
+  ? 'Funded' + (r.amount ? ' · ' + money(r.amount) : r.amount === null ? ' · amount not available' : '')
+  : 'Not funded';
+const callText = r => (r.fund ? 'Fund' : "Don't fund") + ' · ' + pct(r.p.delivered) + ' delivers';
+
+function summarise(rows) {
+  const known = rows.filter(r => !r.hidden);
+  const items = known.map(r => ({p: r.p, outcomes: r.out}));
+  const agree = known.filter(r => r.fund === r.funded).length;
+  const funded = known.filter(r => r.fund && r.delivered !== null), passed = known.filter(r => !r.fund && r.delivered !== null);
+  const mins = rows.map(r => r.minutes).filter(m => m !== null);
+  const baseItems = known.filter(r => r.base).map(r => ({p: r.base, outcomes: r.out}));
+  return {n: rows.length, known: known.length, agree, items, brier: items.length ? S.brier(items).overall : null,
+          baseBrier: baseItems.length ? S.brier(baseItems).overall : null,
+          fundedN: funded.length, fundedHit: funded.filter(r => r.delivered).length,
+          passedN: passed.length, passedHit: passed.filter(r => r.delivered).length,
+          unclear: known.filter(r => r.delivered === null).length,
+          minutes: mins.length ? mins.reduce((a, b) => a + b, 0) : null, timed: mins.length};
+}
+function tile(k, v, note) { const d = el('div', null, 'tile'); d.append(el('div', k, 'k'), el('div', v, 'v')); if (note) d.append(el('p', note)); return d; }
+
+/* Brier score as a cockpit gauge: 0.5 at the left, 0 (perfect) at the right. Zones: worse than always
+   saying 50% (above 0.25), between the base rate and 50/50 ("baseline"), better than the base rate ("skilled"). */
+function gauge(value, baseBrier, small) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  const mk = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
+  const cx = 100, cy = 100, R = 80, ang = v => Math.PI * (Math.min(0.5, Math.max(0, v)) / 0.5);  /* 0 -> 0 rad (right), 0.5 -> pi (left) */
+  const pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
+  const arc = (a, b, color) => { const [x1, y1] = pt(a, R), [x2, y2] = pt(b, R); return mk('path', {d: `M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}`, stroke: color, 'stroke-width': 16, fill: 'none'}); };
+  const base = Math.min(0.25, baseBrier === null || baseBrier === undefined ? 0.2 : baseBrier);
+  svg.setAttribute('viewBox', '0 0 200 112'); svg.setAttribute('class', 'gauge');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Brier score ${value === null ? 'not available' : value.toFixed(2)}; lower is better`);
+  svg.append(arc(0.5, 0.25, 'var(--neg)'), arc(0.25, base, 'var(--unc)'), arc(base, 0, 'var(--pos)'));
+  for (const v of [0.5, 0.25, base, 0]) { const [x1, y1] = pt(v, R - 10), [x2, y2] = pt(v, R + 10); svg.append(mk('line', {x1, y1, x2, y2, stroke: 'var(--surface)', 'stroke-width': 2})); }
+  if (value !== null && value !== undefined) {
+    const [nx, ny] = pt(value, R - 14);
+    svg.append(mk('line', {x1: cx, y1: cy, x2: nx, y2: ny, stroke: 'var(--text)', 'stroke-width': 3, 'stroke-linecap': 'round'}), mk('circle', {cx, cy, r: 6, fill: 'var(--text)'}));
+  }
+  const wrap = el('div'); wrap.append(svg);
+  if (!small) {
+    const lg = el('div', null, 'gauge-legend');
+    for (const [k, t] of [['var(--neg)', 'Worse than 50/50'], ['var(--unc)', 'Baseline'], ['var(--pos)', 'Skilled']]) {
+      if (t === 'Baseline' && base >= 0.25) continue;  /* the base rate is no better than 50/50 here, so there is no baseline zone */
+      const sp = el('span', t); sp.style.setProperty('--k', k); lg.append(sp);
+    }
+    wrap.append(lg);
+  }
+  return wrap;
+}
+
+let res = {rows: [], filter: 'all', sort: {key: null, dir: 1}, open: new Set(), name: '', forOther: false};
+
+function renderResults(opts = {}) {
+  const forecasts = opts.forecasts || state.forecasts, answers = opts.answers || null;
+  res = {rows: resultRows(forecasts, answers), filter: 'all', sort: {key: null, dir: 1}, open: new Set(),
+         name: opts.name || (state.player && state.player.name) || '', forOther: !!opts.forOther};
+  const rows = res.rows, scr = rows.filter(r => r.type === 'Screening'), pra = rows.filter(r => r.type === 'Practice');
+  const nScr = CASES.filter(c => c.holdout).length, nPra = CASES.filter(c => !c.holdout).length;
+  $('resKicker').textContent = res.forOther ? 'Screening report' : 'Your results';
+  $('resTitle').textContent = res.forOther ? `Results for ${res.name}` : 'Your results';
+  $('resLead').textContent = `${scr.length} of ${nScr} Screening cases and ${pra.length} of ${nPra} Practice cases finished.`;
+
+  /* a) summary strip: Screening only */
+  const ts = $('resTiles'); ts.replaceChildren();
+  const sc = summarise(scr);
+  if (!scr.length) {
+    ts.append(tile('Screening cases completed', `0 of ${nScr}`, 'Screening has not been started.'));
+    $('resScreenNote').textContent = '';
+  } else if (!sc.known) {
+    ts.append(tile('Screening cases completed', `${scr.length} of ${nScr}`),
+              tile('Time taken', fmtMin(sc.minutes), sc.timed < scr.length ? `Timed on ${sc.timed} of ${scr.length} cases.` : 'Across your Screening cases.'));
+    $('resScreenNote').textContent = 'Your Screening calls are saved for the funder, who sees how they compare with what happened. Screening outcomes stay hidden here so Screening stays fair for everyone.';
+  } else {
+    ts.append(
+      tile('Agreement with the funder', `${sc.agree} of ${sc.known}`, 'matched the regrantors’ decision'),
+      tile('Hit rate', sc.fundedN ? `${sc.fundedHit} of ${sc.fundedN}` : 'Not available',
+           `of projects you would fund delivered. Didn\u2019t fund: ${sc.passedHit} of ${sc.passedN} delivered anyway.`),
+      (() => { const t = tile('Calibration (Brier score)', sc.brier === null ? 'Not available' : f2(sc.brier), 'Lower is better; 0.25 is a coin flip.'); t.append(gauge(sc.brier, sc.baseBrier)); return t; })(),
+      tile('Time taken', fmtMin(sc.minutes), `${scr.length} of ${nScr} cases completed` + (sc.timed < scr.length ? `; timed on ${sc.timed}.` : '.')));
+    $('resScreenNote').textContent = sc.unclear ? `${sc.unclear} case${sc.unclear === 1 ? '' : 's'} with delivery unclear ${sc.unclear === 1 ? 'is' : 'are'} left out of the hit rate.` : '';
+  }
+  const pc = summarise(pra);
+  $('resPracticeWrap').hidden = res.forOther && !pra.length;
+  const pg = $('resPracticeGauge'); pg.replaceChildren();
+  if (pc.brier !== null) pg.append(gauge(pc.brier, pc.baseBrier, true));
+  pg.hidden = pc.brier === null;
+  $('resPractice').textContent = !pra.length ? 'No Practice cases finished yet.' : [
+    `${pra.length} of ${nPra} cases`,
+    pc.known ? `same call as the funder on ${pc.agree} of ${pc.known}` : '',
+    pc.fundedN ? `${pc.fundedHit} of ${pc.fundedN} you would fund delivered` : '',
+    pc.brier !== null ? `Brier ${f2(pc.brier)}` : '',
+    pc.minutes !== null ? fmtMin(pc.minutes) : ''
+  ].filter(Boolean).join(' · ') + '.';
+
+  /* c) charts: Screening when its outcomes are known here, else Practice */
+  const chartRows = sc.known ? scr.filter(r => !r.hidden) : pra;
+  const setName = sc.known ? 'Screening cases' : 'Practice cases (not scored)';
+  const d = {fg: 0, fb: 0, pg: 0, pb: 0, u: 0};
+  for (const r of chartRows) { if (r.delivered === null) { d.u++; continue; } d[(r.fund ? 'f' : 'p') + (r.delivered ? 'g' : 'b')]++; }
+  $('x2Caption').textContent = `Based on your ${setName}. Each cell counts cases.`;
+  const x2 = $('resX2'); x2.replaceChildren();
+  const cell = (n, label, cls) => { const c = el('div'); c.append(el('b', String(n)), el('span', label, cls)); return c; };
+  x2.append(el('div', '', 'h'), el('div', 'Delivered', 'h'), el('div', 'Didn’t deliver', 'h'),
+            el('div', 'You: Fund', 'h'), cell(d.fg, '✓ Good calls', 'st-yes'), cell(d.fb, '✕ Funded a miss', 'st-no'),
+            el('div', 'You: Don’t fund', 'h'), cell(d.pg, '✕ Missed', 'st-no'), cell(d.pb, '✓ Good calls', 'st-yes'));
+  $('x2Note').textContent = d.u ? `${d.u} case${d.u === 1 ? '' : 's'} with delivery unclear ${d.u === 1 ? 'is' : 'are'} left out.` : '';
+  calItems = chartRows.filter(r => r.out).map(r => ({p: r.p, outcomes: {delivered: r.out.delivered, follow_on: {value: null}}}));
+  $('calCaption').textContent = `Based on your ${setName}. Each dot groups the cases where you gave a similar chance of delivery. On the dashed line is perfectly calibrated.`;
+  $('calNote').textContent = 'Grey dots have fewer than 10 cases, so read them loosely.';
+
+  /* Practice comparison with Claude and baselines (unchanged scoring) */
+  const list = CASES.filter(c => !c.holdout && c.reveal && isDone(forecasts[c.id])).map(c => ({c, f: forecasts[c.id]}));
+  $('compareWrap').hidden = !list.length;
+  if (list.length) {
+    const {base, rows: cmp} = evalRows(list, x => x.c.reveal.outcomes, x => x.c.reveal.baselines);
+    fillCompare($('bdRows'), cmp);
+    const pr = S.profile(cmp[0].items, list.map(x => ({fund: x.f.fund, good: x.c.reveal.outcomes.delivered.value})), base);
+    const lab = $('bdLabels'); lab.replaceChildren();
+    if (list.length < 10) $('bdProfileNote').textContent = `Your profile appears after 10 Practice cases (${list.length} so far).`;
+    else {
+      for (const l of pr.labels) lab.append(el('span', l));
+      const names = {delivered: 'delivery', follow_on: 'follow-on funding'};
+      $('bdProfileNote').textContent = (pr.labels.length ? '' : 'No warning signs: neither over- nor underconfident, neither generous nor strict. ') + (pr.strongest ? `Strongest on ${names[pr.strongest]}.` : '');
+    }
+  }
+  $('csvNote').textContent = '';
+  $('resReport').hidden = !res.forOther;
+  $('resReset').hidden = res.forOther || !res.rows.some(r => r.type === 'Practice');
+  syncFilterButtons(); renderResultRows();
+  show('results'); drawCal($('calSvg'), calItems, {x: 'Your stated chance it delivers', y: 'Share that delivered'});
+}
+
+function syncFilterButtons() {
+  for (const b of document.querySelectorAll('#results .chip')) b.setAttribute('aria-pressed', String(b.dataset.filter === res.filter));
+  for (const th of document.querySelectorAll('#resTable th[aria-sort]')) {
+    const k = th.querySelector('.sort').dataset.sort;
+    th.setAttribute('aria-sort', res.sort.key === k ? (res.sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+  }
+}
+const SORT_VAL = {
+  title: r => (r.hidden ? r.titleShown : r.title).toLowerCase(), type: r => r.type, call: r => (r.fund ? 0 : 1) + r.p.delivered,
+  funder: r => r.funded === undefined ? 3 : r.funded ? 0 : 1, delivered: r => ({yes: 0, no: 1, unclear: 2, na: 3})[yesNo(r.delivered)],
+  follow: r => ({yes: 0, no: 1, unclear: 2, na: 3})[yesNo(r.follow)], verdict: r => r.verdict
+};
+function visibleRows() {
+  let rows = res.rows.filter(r => res.filter === 'all' || (res.filter === 'screening' && r.type === 'Screening') ||
+    (res.filter === 'practice' && r.type === 'Practice') || (res.filter === 'disagree' && r.disagree));
+  if (res.sort.key) {
+    const v = SORT_VAL[res.sort.key];
+    rows = rows.slice().sort((a, b) => (v(a) > v(b) ? 1 : v(a) < v(b) ? -1 : 0) * res.sort.dir);
+  }
+  return rows;
+}
+const LINK_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2H2v8h8V7M7 1h4v4M11 1 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+function evLink(u, label) {
+  const a = el('a', null, 'ev'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.title = label; a.setAttribute('aria-label', label);
+  a.innerHTML = LINK_ICON; a.append(label.startsWith('Delivery') ? 'D' : 'F'); a.addEventListener('click', e => e.stopPropagation());
+  return a;
+}
+const okUrls = xs => (xs || []).filter(u => /^https:\/\//.test(u));
+function ynCell(v, hidden) { const k = hidden ? 'hidden' : yesNo(v); return el('td', YN_TEXT[k], 'yn ' + YN_CLASS[k]); }
+
+function renderResultRows() {
+  const tb = $('resRows'); tb.replaceChildren();
+  const rows = visibleRows();
+  if (!rows.length) {
+    const tr = el('tr'), td = el('td', res.filter === 'disagree' ? 'You made the same call as the funder on every case shown here.' : 'No finished cases in this view yet.', 'na');
+    td.colSpan = 8; tr.append(td); tb.append(tr); return;
+  }
+  for (const r of rows) {
+    const tr = el('tr', null, 'row' + (res.open.has(r.id) ? ' open' : '')), open = res.open.has(r.id);
+    const tdCase = el('td'), btn = el('button', open ? '▾' : '▸', 'disclose');
+    btn.type = 'button'; btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' details');
+    tdCase.append(btn);
+    if (r.url) { const a = el('a', r.title); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.addEventListener('click', e => e.stopPropagation()); tdCase.append(a); }
+    else tdCase.append(r.hidden ? r.titleShown : r.title);
+    const tdType = el('td'); tdType.append(el('span', r.type, 'badge ' + r.type.toLowerCase()));
+    const tdEv = el('td');
+    if (r.out) {
+      okUrls(r.out.delivered.evidence).forEach((u, i) => tdEv.append(evLink(u, `Delivery evidence ${i + 1}`)));
+      okUrls(r.out.follow_on.evidence).forEach((u, i) => tdEv.append(evLink(u, `Follow-on evidence ${i + 1}`)));
+      if (!tdEv.childNodes.length) tdEv.append(el('span', r.out.delivered.evidence ? 'None' : 'Not available', 'na'));
+    } else tdEv.append(el('span', 'Not shown', 'na'));
+    tr.append(tdCase, tdType, el('td', callText(r)), el('td', funderText(r), r.funded === undefined ? 'na' : ''),
+              ynCell(r.delivered, r.hidden), ynCell(r.follow, r.hidden), el('td', r.verdict, 'yn ' + VERDICT_CLASS[r.verdict]), tdEv);
+    tr.addEventListener('click', () => { res.open.has(r.id) ? res.open.delete(r.id) : res.open.add(r.id); renderResultRows(); });
+    tb.append(tr);
+    if (open) tb.append(detailRow(r));
+  }
+}
+function detailRow(r) {
+  const tr = el('tr', null, 'more'), td = el('td'); td.colSpan = 8;
+  const g = el('div', null, 'more-grid');
+  const part = (h, o, label) => {
+    const d = el('div'); d.append(el('h5', h));
+    if (!o) { d.append(el('p', 'Hidden until the funder reviews Screening.', 'na')); return d; }
+    d.append(el('p', o.note || 'Outcome note not available.', o.note ? '' : 'na'));
+    d.append(el('p', o.source === 'verified' ? 'Checked by hand.' : 'Automatic check, not yet reviewed by a person.', 'small muted'));
+    const urls = okUrls(o.evidence);
+    if (urls.length) { const p = el('p'); urls.forEach((u, i) => { const a = el('a', u.replace(/^https:\/\/(www\.)?/, '')); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (i) p.append(el('br')); p.append(a); }); d.append(p); }
+    else d.append(el('p', o.evidence ? 'No evidence links.' : 'Evidence links not available.', 'na small'));
+    return d;
+  };
+  const mine = el('div');
+  mine.append(el('h5', 'Your forecasts'), el('p', `Delivered: ${pct(r.p.delivered)} · Follow-on: ${pct(r.p.follow_on)}` + (r.f.revised ? ` (revised from ${pct(r.f.p.delivered)} and ${pct(r.f.p.follow_on)})` : '')));
+  if (r.f.rationale) mine.append(el('p', '“' + r.f.rationale + '”', 'small'));
+  g.append(mine, part('Delivered within 12 months?', r.out && r.out.delivered), part('Follow-on funding within 18 months?', r.out && r.out.follow_on));
+  td.append(g); tr.append(td);
+  return tr;
+}
+
+function resultsCsv() {
+  const q = v => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const word = (v, hidden) => hidden ? 'not shown' : ({yes: 'yes', no: 'no', unclear: 'unclear', na: 'not available'})[yesNo(v)];
+  const head = ['case_id', 'type', 'title', 'manifund_url', 'your_call', 'your_p_delivered', 'your_p_follow_on', 'funder_decision', 'amount_usd',
+                'delivered', 'follow_on', 'verdict', 'delivery_evidence', 'follow_on_evidence', 'minutes'];
+  const lines = [head.join(',')];
+  for (const r of visibleRows()) {
+    lines.push([r.id, r.type, r.hidden ? r.titleShown : r.title, r.url || '', r.fund ? 'fund' : "don't fund", r.p.delivered, r.p.follow_on,
+      r.funded === undefined ? 'not shown' : r.funded ? 'funded' : 'not funded', r.funded && r.amount ? r.amount : (r.funded ? 'not available' : ''),
+      word(r.delivered, r.hidden), word(r.follow, r.hidden), r.verdict,
+      r.out ? okUrls(r.out.delivered.evidence).join(' ') : '', r.out ? okUrls(r.out.follow_on.evidence).join(' ') : '',
+      r.minutes === null ? '' : Math.round(r.minutes)].map(q).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
+async function myAnswers() {
+  if (!editor || !db) return null;
+  try { const as = await db.collection('answers').get(), m = {}; for (const d of as.docs) m[d.id] = d.data(); return Object.keys(m).length ? m : null; }
+  catch (err) { return null; }
+}
+async function openMyResults() { renderResults({answers: await myAnswers()}); }
+
+const practiceComplete = () => CASES.filter(c => !c.holdout).every(c => isDone(state.forecasts[c.id]));
+const screeningComplete = () => CASES.filter(c => c.holdout).every(c => isDone(state.forecasts[c.id]));
+/* end of a set: Practice leads into Screening unless Screening is already done */
+function renderTransition() {
+  const rows = resultRows(state.forecasts, null).filter(r => r.type === 'Practice'), pc = summarise(rows);
+  let best = null;
+  for (const r of rows) { if (!r.out) continue; const b = S.brier([{p: r.p, outcomes: r.out}]).overall; if (b !== null && (!best || b < best.b)) best = {r, b}; }
+  const t = $('trTrio'); t.replaceChildren(
+    tile('Your Brier score', pc.brier === null ? 'Not available' : f2(pc.brier), 'Lower is better; 0.25 is a coin flip.'),
+    tile('Same call as the regrantors', pc.known ? `${pc.agree} of ${pc.known}` : 'Not available', 'Practice cases'),
+    tile('Your best case', best ? best.r.title : 'Not available', best ? `Brier ${f2(best.b)}` : ''));
+  show('transition');
+}
+function finish() {
+  if (state.player.mode === 'practice' && !screeningComplete()) { renderTransition(); return; }
+  openMyResults();
 }
 
 /* screening report: owner and editors only; answers come from the database, never the page */
-let rpData = null;
+let rpData = null, rpAnswers = null;
 async function renderReport() {
   show('report'); $('rpDetail').hidden = true; $('rpRows').replaceChildren();
   if (!db) { $('rpNote').textContent = 'Sign in as the page owner to see the report.'; return; }
@@ -702,9 +1263,9 @@ async function renderReport() {
       const r = d.data(), fs = r.forecasts || {};
       const list = Object.keys(fs).filter(id => answers[id] && fs[id].mode === 'screening' && isDone(upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x))
         .map(id => ({id, a: answers[id], f: upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x}));
-      if (list.length) cands.push({name: r.display_name || 'Unnamed', list});
+      if (list.length) cands.push({name: r.display_name || 'Unnamed', list, forecasts: upgrade(JSON.parse(JSON.stringify(fs)))});
     }
-    rpData = cands;
+    rpData = cands; rpAnswers = answers;
     $('rpNote').textContent = cands.length
       ? `${cands.length} candidate${cands.length === 1 ? '' : 's'} with screening answers. Choose one for the case-by-case report.`
       : 'No candidate has finished a screening case yet. Candidates need Contributor access for their answers to reach you.';
@@ -733,7 +1294,7 @@ function reportText(cd) {
   lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | Brier');
   for (const x of cd.list) {
     const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? 'unresolved' : v ? 'yes' : 'no';
-    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : 'pass'} | ${x.a.funded ? 'funded' : 'passed'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${f2(S.brier([{p, outcomes: o}]).overall)}`);
+    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : "don't fund"} | ${x.a.funded ? 'funded' : 'not funded'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${f2(S.brier([{p, outcomes: o}]).overall)}`);
   }
   lines.push('', 'Same cases: ' + cd.rows.map(r => `${r.name} ${f2(r.b.overall)}`).join('; '));
   lines.push('Outcomes are automatic proxies unless marked verified in the case file.');
@@ -747,23 +1308,54 @@ function reportDetail(i) {
   for (const x of cd.list) {
     const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? '?' : v ? 'yes' : 'no';
     const tr = el('tr');
-    tr.append(el('td', x.a.title), el('td', x.f.fund ? 'Fund' : 'Pass'), el('td', x.a.funded ? 'Funded' : 'Passed'),
+    tr.append(el('td', x.a.title), el('td', x.f.fund ? 'Fund' : "Don't fund"), el('td', x.a.funded ? 'Funded' : 'Not funded'),
               el('td', `${pct(p.delivered)} → ${yn(o.delivered.value)}`, 'num'), el('td', `${pct(p.follow_on)} → ${yn(o.follow_on.value)}`, 'num'),
               el('td', f2(S.brier([{p, outcomes: o}]).overall), 'num'));
     tb.append(tr);
   }
   fillCompare($('rpCompare'), cd.rows);
   $('rpDetail').hidden = false;
+  $('rpOpen').onclick = () => renderResults({forecasts: cd.forecasts, answers: rpAnswers, name: cd.name, forOther: true});
   $('rpCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(reportText(cd)); $('rpCopyNote').textContent = 'Copied. Paste it into an email or document.'; }
     catch (err) { $('rpCopyNote').textContent = 'Copying is blocked here; select the table above and copy it instead.'; }
   };
 }
 
-$('boardBtn').addEventListener('click', renderBoard);
+$('boardBtn').addEventListener('click', openMyResults);
 $('reportBtn').addEventListener('click', renderReport);
-$('boardHome').addEventListener('click', () => { renderStart(); show('start'); });
-$('reportHome').addEventListener('click', () => { renderStart(); show('start'); });
+for (const b of document.querySelectorAll('#results .chip')) b.addEventListener('click', () => { res.filter = b.dataset.filter; syncFilterButtons(); renderResultRows(); });
+for (const b of document.querySelectorAll('#resTable .sort')) b.addEventListener('click', () => {
+  const k = b.dataset.sort; res.sort = res.sort.key === k ? {key: k, dir: -res.sort.dir} : {key: k, dir: 1};
+  syncFilterButtons(); renderResultRows();
+});
+$('csvBtn').addEventListener('click', async () => {
+  const csv = resultsCsv(), filename = 'grantmaker-results' + (res.name ? '-' + res.name.replace(/[^\w-]+/g, '-') : '') + '.csv';
+  const note = $('csvNote');
+  /* in the Claude viewer: its downloads capability (asks the viewer first); on a plain web page: a normal download link */
+  const downloads = window.claude?.use ? await window.claude.use('downloads') : undefined;
+  if (downloads) {
+    try { await downloads.save({filename, data: csv}); note.textContent = 'Saved ' + filename + '.'; return; }
+    catch (err) { if (err && /cancel|declin|denied/i.test(err.code || err.message || '')) { note.textContent = 'Download cancelled.'; return; } }
+  }
+  if (downloads === undefined) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = filename;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    note.textContent = 'Download started.'; return;
+  }
+  try { await navigator.clipboard.writeText(csv); note.textContent = 'Downloads are not available here, so the CSV was copied instead. Paste it into a spreadsheet.'; }
+  catch (err) { note.textContent = 'Downloads are not available here. Ask the page owner for your results.'; }
+});
+$('resHome').addEventListener('click', goStart);
+$('resetStart').addEventListener('click', resetPractice);
+$('trRedo').addEventListener('click', resetPractice);
+$('trResults').addEventListener('click', openMyResults);
+$('trScreening').addEventListener('click', async () => { state.player.mode = 'screening'; await persist(); next(); });
+$('resReset').addEventListener('click', resetPractice);
+$('resReport').addEventListener('click', () => { show('report'); });
+$('reportHome').addEventListener('click', goStart);
 
 $('startForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -784,7 +1376,7 @@ $('decisionForm').addEventListener('submit', async e => {
     case_id: c.id, mode: state.player.mode, stage: 'decided', fund: $('fundYes').checked,
     p: {delivered: $('pDelivered').value / 100, follow_on: $('pFollow').value / 100},
     rationale: $('rationale').value.slice(0, 300), names_hidden: state.player.namesHidden,
-    revised: false, revised_p: null, sparring: '', created_at: now, updated_at: now
+    revised: false, revised_p: null, sparring: '', opened_at: openedAt || now, created_at: now, updated_at: now
   };
   dirty = false;
   await persist();
@@ -804,8 +1396,7 @@ $('sparForm').addEventListener('submit', async e => {
 });
 
 $('nextBtn').addEventListener('click', next);
-$('exitBtn').addEventListener('click', () => { renderStart(); show('start'); });
-$('homeBtn').addEventListener('click', () => { renderStart(); show('start'); });
+$('exitBtn').addEventListener('click', goStart);
 window.addEventListener('beforeunload', e => { if (dirty && !$('play').hidden) e.preventDefault(); });
 
 async function loadCases() {
@@ -832,12 +1423,13 @@ function upgrade(fs) {
 
 async function start(saved) {
   const s = (saved && saved.player) ? saved : local(true);
-  if (s && s.player) state = {player: s.player, forecasts: upgrade(s.forecasts)};
+  if (s && s.player) state = {player: s.player, forecasts: dropReset(upgrade(s.forecasts), s.practice_reset_at), practice_reset_at: s.practice_reset_at || null};
   try { CASES = await loadCases(); }
   catch (err) { $('startBtn').textContent = 'Could not load the cases. Reload the page.'; return; }
   $('startBtn').disabled = false;
   renderStart();
   $('storeNote').textContent = 'Saved in this browser until your account connects.';
+  route();
   connect();
 }
 
@@ -850,10 +1442,15 @@ async function connect() {
     db = d;
     editor = !!(await u.canEdit());
     $('reportBtn').hidden = !editor;
+    if (editor && !$('report').hidden) renderReport();
+    if (editor && !$('results').hidden && !res.forOther) openMyResults();
     const snap = await db.doc('players/' + uid).get();
     if (snap.exists) {
       const r = snap.data();
-      state.forecasts = Object.assign({}, upgrade(JSON.parse(JSON.stringify(r.forecasts || {}))), state.forecasts);
+      /* the later of the two reset times wins, so an older copy cannot bring reset Practice answers back */
+      const resetAt = [state.practice_reset_at, r.practice_reset_at].filter(Boolean).sort().pop() || null;
+      state.practice_reset_at = resetAt;
+      state.forecasts = dropReset(Object.assign({}, upgrade(JSON.parse(JSON.stringify(r.forecasts || {}))), state.forecasts), resetAt);
       if (!state.player) state.player = {name: r.display_name, mode: r.mode, namesHidden: r.names_hidden, created_at: r.created_at};
       if (!$('start').hidden) renderStart();
     }
