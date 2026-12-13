@@ -1,6 +1,7 @@
 /* Scoring for the Grantmaker Flight Simulator (spec: Scoring). Pure functions, no DOM.
-   An item is {p: {delivered, follow_on} (0-1), outcomes: {delivered: {value}, follow_on: {value}}};
-   a null outcome value is skipped. Tested by tests/test_scoring.js. */
+   An item is {p: {funded, delivered, follow_on} (0-1), outcomes: {funded: {value}, delivered: {value}, follow_on: {value}}};
+   a null outcome value is skipped. QS (delivered, follow_on) is what brier, calibration and profile score;
+   funded is scored only by the per-question functions (skillVsBase and the rest). Tested by tests/test_scoring.js. */
 var Scoring = (function () {
   var QS = ['delivered', 'follow_on'];
   var resolved = function (v) { return v === true || v === false; };
@@ -88,5 +89,114 @@ var Scoring = (function () {
     return {labels: labels, strongest: best, skill: sk};
   }
 
-  return {QS: QS, brier: brier, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile};
+  /* ---- one question at a time: 'funded', 'delivered' or 'follow_on' ----
+     Each function below uses only items where both the forecast it.p[key] and the outcome
+     it.outcomes[key].value are present, and returns null (never NaN or Infinity) when its input
+     cannot support a number. Records saved before a question existed simply lack it. */
+  function pairs(items, key) {
+    var out = [];
+    (items || []).forEach(function (it) {
+      var p = it && it.p ? it.p[key] : undefined, o = it && it.outcomes ? it.outcomes[key] : undefined;
+      var v = o ? o.value : undefined;
+      if (typeof p !== 'number' || !isFinite(p) || !resolved(v)) return;
+      out.push({p: p, y: v ? 1 : 0});
+    });
+    return out;
+  }
+  var mean = function (xs, f) { return xs.reduce(function (s, x) { return s + f(x); }, 0) / xs.length; };
+
+  /* points against always answering the base rate r of these same items: 100 x (1 - Brier / Brier(base)),
+     where Brier(base) = mean (r - y)^2 = r(1 - r). 0 = no better than the base rate (so funding everything
+     earns nothing), +100 = perfect, below 0 = worse than the base rate. Computed from the averages,
+     never as a per-case ratio averaged. */
+  function skillVsBase(items, key) {
+    var xs = pairs(items, key), n = xs.length;
+    if (!n) return {points: null, brier: null, brierBase: null, baseRate: null, n: 0};
+    var r = mean(xs, function (x) { return x.y; });
+    var bp = mean(xs, function (x) { return (x.p - x.y) * (x.p - x.y); });
+    var bb = mean(xs, function (x) { return (r - x.y) * (r - x.y); });
+    return {points: bb > 0 ? 100 * (1 - bp / bb) : null, brier: bp, brierBase: bb, baseRate: r, n: n};
+  }
+
+  /* pairwise accuracy (Mann-Whitney AUC): over every (positive, negative) pair, 1 if the positive item got
+     the higher forecast, 0.5 if tied, 0 otherwise. 0.5 is chance. */
+  function auc(items, key) {
+    var xs = pairs(items, key), pos = [], neg = [];
+    xs.forEach(function (x) { (x.y ? pos : neg).push(x.p); });
+    if (!pos.length || !neg.length) return null;
+    var s = 0;
+    pos.forEach(function (a) { neg.forEach(function (b) { s += a > b ? 1 : a === b ? 0.5 : 0; }); });
+    return s / (pos.length * neg.length);
+  }
+
+  /* generosity: mean forecast minus the base rate. Positive = more generous than the experts. */
+  function bias(items, key) {
+    var xs = pairs(items, key);
+    if (!xs.length) return null;
+    return mean(xs, function (x) { return x.p; }) - mean(xs, function (x) { return x.y; });
+  }
+
+  /* calibration slope and intercept: logistic regression y ~ a + b * logit(p), p clipped to [0.01, 0.99],
+     by Newton-Raphson from a = 0, b = 1 (at most 50 steps; done when both change by under 1e-8).
+     null with fewer than 4 items, one class only, no convergence, or |b| > 10 (perfect separation).
+     Slope < 1: overconfident; > 1: underconfident; about 1: well calibrated. */
+  function calibrationFit(items, key) {
+    var xs = pairs(items, key), n = xs.length;
+    if (n < 4) return null;
+    var ys = xs.reduce(function (s, x) { return s + x.y; }, 0);
+    if (ys === 0 || ys === n) return null;
+    var lx = xs.map(function (x) { var p = Math.min(0.99, Math.max(0.01, x.p)); return Math.log(p / (1 - p)); });
+    var a = 0, b = 1;
+    for (var it = 0; it < 50; it++) {
+      var g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+      for (var i = 0; i < n; i++) {
+        var m = 1 / (1 + Math.exp(-(a + b * lx[i]))), w = m * (1 - m), e = xs[i].y - m;
+        g0 += e; g1 += e * lx[i]; h00 += w; h01 += w * lx[i]; h11 += w * lx[i] * lx[i];
+      }
+      var det = h00 * h11 - h01 * h01;
+      if (!(Math.abs(det) > 1e-12) || !isFinite(det)) return null;
+      var da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det;
+      a += da; b += db;
+      if (!isFinite(a) || !isFinite(b) || Math.abs(b) > 10) return null;
+      if (Math.abs(da) < 1e-8 && Math.abs(db) < 1e-8) return {intercept: a, slope: b, n: n};
+    }
+    return null;
+  }
+
+  /* Murphy decomposition over the five bins (binOf). With N items, overall rate o, and per non-empty bin k its
+     count n_k, mean forecast f_k and outcome rate o_k:
+       reliability = sum n_k (f_k - o_k)^2 / N   (lower is better)
+       resolution  = sum n_k (o_k - o)^2 / N     (higher is better)
+       uncertainty = o (1 - o)
+     reliability - resolution + uncertainty equals the Brier score exactly only when the forecasts within each
+     bin are equal; otherwise it is approximate (the within-bin spread is left out). */
+  function murphy(items, key) {
+    var xs = pairs(items, key), N = xs.length;
+    if (!N) return null;
+    var o = mean(xs, function (x) { return x.y; });
+    var bins = [0, 1, 2, 3, 4].map(function () { return {n: 0, f: 0, y: 0}; });
+    xs.forEach(function (x) { var b = bins[binOf(x.p)]; b.n++; b.f += x.p; b.y += x.y; });
+    var rel = 0, res = 0;
+    bins.forEach(function (b) {
+      if (!b.n) return;
+      var fk = b.f / b.n, ok = b.y / b.n;
+      rel += b.n * (fk - ok) * (fk - ok); res += b.n * (ok - o) * (ok - o);
+    });
+    return {reliability: rel / N, resolution: res / N, uncertainty: o * (1 - o),
+            brier: mean(xs, function (x) { return (x.p - x.y) * (x.p - x.y); }), n: N};
+  }
+
+  /* shrinkage for ranking: pull a score on n cases toward the prior. k is how many cases count as much as
+     the prior. SHRINK_K = 10 is a placeholder: re-estimate it as (case-level variance) / (between-player
+     variance) once there is enough data. */
+  var SHRINK_K = 10;
+  function shrink(score, n, prior, k) {
+    if (score === null || score === undefined || !isFinite(score)) return null;
+    if (k === undefined) k = SHRINK_K;
+    if (!(n >= 0) || n + k <= 0) return null;
+    return prior + (n / (n + k)) * (score - prior);
+  }
+
+  return {QS: QS, brier: brier, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile,
+          skillVsBase: skillVsBase, auc: auc, bias: bias, calibrationFit: calibrationFit, murphy: murphy, shrink: shrink, SHRINK_K: SHRINK_K};
 })();

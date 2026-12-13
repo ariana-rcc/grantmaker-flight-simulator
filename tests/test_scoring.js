@@ -12,7 +12,7 @@ function close(name, got, want) {
   const ok = got === want || (typeof got === 'number' && typeof want === 'number' && Math.abs(got - want) < 1e-9);
   results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `: got ${got}, want ${want}`));
 }
-const o = (d, f) => ({delivered: {value: d}, follow_on: {value: f}});
+const o = (d, f, fu) => Object.assign({delivered: {value: d}, follow_on: {value: f}}, fu === undefined ? {} : {funded: {value: fu}});
 
 // Three hand-worked cases
 //   A: p = .8 / .3, outcomes yes / no   -> (.2^2 + .3^2)       = .04 + .09
@@ -72,6 +72,56 @@ const over = Scoring.profile([{p: {delivered: .9, follow_on: .9}, outcomes: o(fa
 close('Overconfident when 80-100% bin never comes true', over.labels.join(','), 'Overconfident');
 const gen = Scoring.profile(items, [{fund: true, good: false}, {fund: true, good: false}, {fund: true, good: true}], .25);
 close('Generous when funding 100% vs 33% good', gen.labels.join(','), 'Generous');
+
+// Predicting the experts: the funded question, scored against the base rate of the same items
+const F = (ps, ys) => ps.map((p, i) => ({p: {funded: p}, outcomes: o(null, null, ys[i])}));
+//   p = .9 .7 .4 .2, y = 1 1 0 1: r = .75, Brier(base) = r(1 - r) = .1875,
+//   Brier = (.01 + .09 + .16 + .64) / 4 = .225, points = 100 x (1 - .225 / .1875) = -20
+const sv = Scoring.skillVsBase(F([.9, .7, .4, .2], [true, true, false, true]), 'funded');
+close('skillVsBase: base rate', sv.baseRate, .75);
+close('skillVsBase: Brier of the base rate', sv.brierBase, .1875);
+close('skillVsBase: Brier', sv.brier, .225);
+close('skillVsBase: points', sv.points, -20);
+close('skillVsBase: n', sv.n, 4);
+close('AUC: .9 and .7 beat .4, .2 does not', Scoring.auc(F([.9, .7, .4, .2], [true, true, false, true]), 'funded'), 2 / 3);
+close('bias: .55 - .75', Scoring.bias(F([.9, .7, .4, .2], [true, true, false, true]), 'funded'), -.2);
+close('skillVsBase: perfect forecasts are +100', Scoring.skillVsBase(F([1, 1, 0, 1], [true, true, false, true]), 'funded').points, 100);
+close('skillVsBase: all outcomes 1 -> points null', Scoring.skillVsBase(F([.9, .5], [true, true]), 'funded').points, null);
+const none = F([.6, .4], [null, null]);
+close('no resolved items -> points null', Scoring.skillVsBase(none, 'funded').points, null);
+close('no resolved items -> auc null', Scoring.auc(none, 'funded'), null);
+close('no resolved items -> bias null', Scoring.bias(none, 'funded'), null);
+close('old record without p.funded is left out', Scoring.skillVsBase([{p: {delivered: .5, follow_on: .5}, outcomes: o(true, true, true)}], 'funded').n, 0);
+close('AUC tie: .5 vs .5 is .5', Scoring.auc(F([.5, .5], [true, false]), 'funded'), .5);
+close('skillVsBase works on delivered too', Scoring.skillVsBase(items, 'delivered').n, 2);
+
+// Murphy: p = .1 .1 .9 .9, y = 0 1 1 1. Bins: 0-20% (f .1, o .5, n 2) and 80-100% (f .9, o 1, n 2); overall o = .75
+//   reliability = (2 x .16 + 2 x .01) / 4 = .085, resolution = (2 x .0625 + 2 x .0625) / 4 = .0625,
+//   uncertainty = .75 x .25 = .1875, Brier = (.01 + .81 + .01 + .01) / 4 = .21
+const mu = Scoring.murphy(F([.1, .1, .9, .9], [false, true, true, true]), 'funded');
+close('Murphy reliability', mu.reliability, .085);
+close('Murphy resolution', mu.resolution, .0625);
+close('Murphy uncertainty', mu.uncertainty, .1875);
+close('Murphy Brier', mu.brier, .21);
+close('Murphy: reliability - resolution + uncertainty = Brier (equal forecasts within bins)', mu.reliability - mu.resolution + mu.uncertainty, mu.brier);
+close('Murphy with no items is null', Scoring.murphy(none, 'funded'), null);
+
+// Calibration fit: two groups at logit -1 (rate .5) and logit +1 (rate .75), so a - b = 0 and a + b = ln 3
+const s1 = 0.7310585786300049, s0 = 0.2689414213699951;
+const fit = Scoring.calibrationFit(F([s0, s0, s1, s1, s1, s1], [false, true, false, true, true, true]), 'funded');
+const near = (name, got, want, tol) => results.push((got !== null && Math.abs(got - want) < tol ? 'ok   ' : 'FAIL ') + name + (got !== null && Math.abs(got - want) < tol ? '' : `: got ${got}, want ${want}`));
+near('calibration intercept = ln(3)/2', fit && fit.intercept, Math.log(3) / 2, 1e-6);
+near('calibration slope = ln(3)/2', fit && fit.slope, Math.log(3) / 2, 1e-6);
+close('calibration n', fit && fit.n, 6);
+close('calibration: perfect separation -> null', Scoring.calibrationFit(F([.2, .3, .7, .8], [false, false, true, true]), 'funded'), null);
+close('calibration: fewer than 4 items -> null', Scoring.calibrationFit(F([.2, .7, .8], [false, true, true]), 'funded'), null);
+close('calibration: one class only -> null', Scoring.calibrationFit(F([.2, .3, .7, .8], [true, true, true, true]), 'funded'), null);
+
+// Shrinkage toward the prior: prior + n / (n + 10) x (score - prior)
+close('shrink(40, 10, 0) = 20', Scoring.shrink(40, 10, 0), 20);
+close('shrink(40, 30, 0) = 30', Scoring.shrink(40, 30, 0), 30);
+close('shrink(null, 10, 0) = null', Scoring.shrink(null, 10, 0), null);
+close('SHRINK_K is 10', Scoring.SHRINK_K, 10);
 
 const failed = results.filter(r => r.startsWith('FAIL')).length;
 results.join('\n') + `\n\n${results.length - failed} passed, ${failed} failed`;

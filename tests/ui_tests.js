@@ -549,6 +549,125 @@ test('results and report show points; word count only under More baselines', asy
   check(!errors.length, errors.join(' | '));
 });
 
+/* Predicting the experts: the funded forecast */
+test('funded slider: first on the form, saved to p.funded, revisable once', async () => {
+  await load(); await startAs('practice');
+  await until(() => vis('decisionForm'), 'decision form');
+  const ranges = [...$('decisionForm').querySelectorAll('input[type=range]')].map(n => n.id);
+  check(ranges.join() === 'pFunded,pDelivered,pFollow', 'slider order ' + ranges);
+  check($('qFunded').textContent === 'Chance the regrantors funded it', 'label ' + $('qFunded').textContent);
+  check(/Your own call is the button above\. This is your guess at what the experts decided\./.test($('hFunded').textContent), 'helper text');
+  check($('pFunded').min === '0' && $('pFunded').max === '100' && $('pFunded').step === '5', 'range');
+  $('fundYes').click(); $('fundYes').dispatchEvent(new W.Event('input', {bubbles: true}));
+  setRange('pFunded', 30); setRange('pDelivered', 70); setRange('pFollow', 40);
+  check($('oFunded').textContent === '30%', 'output ' + $('oFunded').textContent);
+  $('saveBtn').click();
+  await until(() => vis('sparForm'), 'sparring form'); await until(() => $('sparWait').hidden, 'sparring to give up');
+  const f1 = Object.values(stored().forecasts)[0];
+  check(f1.p.funded === .3 && f1.fund === true, 'saved ' + JSON.stringify(f1.p));
+  check(vis('rFunded') && $('rFunded').value === '30' && /You said 30%/.test($('wasFunded').textContent), 'revise slider not set from p.funded');
+  setRange('rFunded', 55);
+  check($('sparBtn').textContent === 'Save revised forecasts', 'button ' + $('sparBtn').textContent);
+  $('sparBtn').click(); await until(() => vis('revealView'), 'reveal');
+  const f2 = Object.values(stored().forecasts)[0];
+  check(f2.revised && f2.revised_p.funded === .55 && f2.p.funded === .3, 'revision ' + JSON.stringify(f2));
+  check(!errors.length, errors.join(' | '));
+});
+test('reveal: your own call beside your guess at the experts', async () => {
+  const data = await caseData(), c = data.filter(x => !x.holdout)[0], r = c.reveal;
+  await load(); await startAs('practice');
+  await until(() => vis('decisionForm'), 'decision form');
+  $('fundYes').click(); $('fundYes').dispatchEvent(new W.Event('input', {bubbles: true}));
+  setRange('pFunded', 30); $('saveBtn').click();
+  await until(() => vis('sparForm'), 'sparring'); await until(() => $('sparWait').hidden, 'sparring to give up');
+  $('sparBtn').click(); await until(() => vis('revealView'), 'reveal');
+  const lines = [...D.querySelectorAll('#rvBars .pbreak')].map(n => n.textContent);
+  check(lines.length === 2, 'breakdown lines ' + lines.length);
+  const y = r.decision.funded ? 1 : 0, br = r.baselines.base_rate.funded, want = Math.round(100 * (1 - (.3 - y) ** 2 / (br * (1 - br))));
+  check(lines[1] === `Funding: You'd fund it · You thought 30% the experts did · They ${r.decision.funded ? 'did' : 'didn’t'} → ${signed(want)} (0 is always guessing ${Math.round(br * 100)}%)`, 'line: ' + lines[1]);
+  check(D.querySelectorAll('#rvBars .prow').length >= 2 && D.querySelector('#rvBars .prow.you').nextElementSibling.nextElementSibling.textContent === lines[1], 'funded line is not under You');
+  check(!errors.length, errors.join(' | '));
+});
+test('an old record without funded loads, plays and shows results without errors', async () => {
+  await load();
+  const data = await caseData(), now = new Date().toISOString();
+  const old = {case_id: '', mode: 'practice', stage: 'done', fund: true, p: {delivered: .6, follow_on: .3}, rationale: 'old', names_hidden: true,
+               revised: true, revised_p: {delivered: .7, follow_on: .3}, sparring: '', opened_at: now, created_at: now, updated_at: now};
+  const fs = {};
+  data.filter(c => !c.holdout).slice(0, 3).forEach((c, i) => { fs[c.id] = Object.assign({}, old, {case_id: c.id, fund: i !== 1}); });
+  // a fourth case decided before the funded slider existed, waiting at the sparring step
+  const mid = data.filter(c => !c.holdout)[3];
+  fs[mid.id] = Object.assign({}, old, {case_id: mid.id, stage: 'decided', revised: false, revised_p: null});
+  W.localStorage.setItem('gfs:v1', JSON.stringify({player: {name: 'old', mode: 'practice', namesHidden: true, created_at: now}, forecasts: fs, practice_reset_at: null}));
+  await load('', true);
+  check(!errors.length, 'start: ' + errors.join(' | '));
+  $('startBtn').click();
+  await until(() => vis('sparForm'), 'resumes the old case at sparring'); await until(() => $('sparWait').hidden, 'sparring to give up');
+  check(!vis('rFunded') && $('revFundedWrap').hidden, 'funded revision shown for a case with no funded forecast');
+  $('sparBtn').click(); await until(() => vis('revealView'), 'reveal');
+  check(D.querySelectorAll('#rvBars .pbreak').length === 1, 'funded line shown without a funded forecast');
+  check(!('funded' in stored().forecasts[mid.id].p), 'a funded value was invented for the old case');
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  $('boardBtn').click(); await until(() => vis('results') && rowsShown().length === 4, 'results');
+  check(rowsShown().every(tr => /Not given/.test(tr.children[8].textContent)), 'funded column: ' + rowsShown().map(tr => tr.children[8].textContent));
+  check(!/predicting the experts/.test($('resPractice').textContent), 'practice line scores missing forecasts: ' + $('resPractice').textContent);
+  let csv = null; const orig = W.URL.createObjectURL;
+  W.URL.createObjectURL = b => { b.text().then(t => { csv = t; }); return 'blob:x'; };
+  $('csvBtn').click(); W.URL.createObjectURL = orig;
+  await until(() => csv, 'csv');
+  const head = csv.split('\n')[0].split(','), i = head.indexOf('p_funded');
+  check(i > 0 && head[i + 1] === 'revised_p_funded' && head[i + 2] === 'funded_points', 'csv columns ' + head);
+  check(!errors.length, errors.join(' | '));
+});
+test('candidates never see Predicting the experts; the owner does', async () => {
+  await load(); await startAs('screening'); await playAll('screening');
+  await until(() => vis('results'), 'results');
+  check(!$('expertsTile') && !/Predicting the experts/.test($('resTiles').textContent), 'candidate sees the tile');
+  check(!/Pairwise accuracy|Generous|Strict|Calibration:/.test($('resTiles').textContent + $('resScreenNote').textContent), 'candidate sees the profile');
+  check(rowsShown().every(tr => !/[+−]\d/.test(tr.children[8].textContent)), 'candidate sees funded points');
+  // the owner
+  await loadAsEditor(); await startAs('screening');
+  let i = 0;
+  while (vis('decisionForm') && i < 12) {
+    await until(() => vis('decisionForm'), 'decision');
+    $(i % 2 ? 'fundNo' : 'fundYes').click(); $(i % 2 ? 'fundNo' : 'fundYes').dispatchEvent(new W.Event('input', {bubbles: true}));
+    setRange('pFunded', [80, 30, 65, 20, 90, 50, 70, 40, 85, 15][i]); $('saveBtn').click();
+    await until(() => vis('sparForm'), 'spar'); await until(() => $('sparWait').hidden, 'spar wait'); $('sparBtn').click();
+    await until(() => vis('decisionForm') || vis('results'), 'next'); i++;
+  }
+  await until(() => vis('results') && $('expertsTile'), 'owner tile');
+  const t = $('expertsTile').textContent;
+  check(/^Predicting the experts[+−]?\d+|^Predicting the expertsNot available/.test(t), 'tile: ' + t);
+  check(/Base rate \d+% · Brier 0\.\d\d/.test(t) && /Pairwise accuracy \d+%/.test(t) && /Bar: (Generous|Strict|Matched) \([+−]?\d\.\d\d\)/.test(t) &&
+        /Calibration: (Not enough data|Overconfident|Underconfident|Well calibrated)/.test(t), 'tile parts: ' + t);
+  // the report: ranked column, pooled chart, copied text
+  $('resHome').click(); await until(() => vis('start'), 'start'); $('reportBtn').click();
+  await until(() => D.querySelector('#rpRows .pick'), 'report rows');
+  check(/Predicting the experts/.test(D.querySelector('#report thead').textContent) && /raw [+−]?\d+/.test($('rpRows').textContent), 'report column: ' + $('rpRows').textContent);
+  check(/0 until 10 candidates/.test($('rpRankNote').textContent), 'rank note: ' + $('rpRankNote').textContent);
+  check(vis('rpCalSvg') && D.querySelectorAll('#rpCalSvg circle').length > 0 && D.querySelector('#rpCalSvg line[stroke-dasharray]') && /n=/.test($('rpCalSvg').textContent), 'pooled chart');
+  D.querySelector('#rpRows .pick').click();
+  let text = null; const nav = W.navigator.clipboard;
+  Object.defineProperty(W.navigator, 'clipboard', {value: {writeText: async v => { text = v; }}, configurable: true});
+  $('rpCopy').click(); await until(() => text, 'copied text');
+  Object.defineProperty(W.navigator, 'clipboard', {value: nav, configurable: true});
+  check(/Predicting the experts: [+−]?\d+ points against the base rate/.test(text) && /Murphy \(funded\): reliability 0\.\d{3} \(lower is better\), resolution 0\.\d{3}/.test(text), 'report text: ' + text);
+  check(!errors.length, errors.join(' | '));
+});
+test('report works with answers loaded before funded existed', async () => {
+  localStorage.clear();
+  const answers = await (await fetch('/data/holdout_answers.json')).json(), now = new Date().toISOString();
+  for (const a of Object.values(answers)) delete a.outcomes.funded;
+  const fs = {};
+  Object.keys(answers).forEach((id, i) => { fs[id] = {case_id: id, mode: 'screening', stage: 'done', fund: i % 2 === 0, p: {funded: i % 3 ? .7 : .3, delivered: .5, follow_on: .5},
+    rationale: '', revised: false, revised_p: null, sparring: '', opened_at: now, created_at: now, updated_at: now}; });
+  window.__STORE = {answers, players: {'cand-1': {display_name: 'Old answers', mode: 'screening', forecasts: fs}}};
+  await loadAsEditor(true);
+  $('reportBtn').click(); await until(() => D.querySelector('#rpRows .pick'), 'report rows');
+  check(/raw [+−]?\d+/.test($('rpRows').textContent), 'funded points missing: ' + $('rpRows').textContent);
+  check(!errors.length, errors.join(' | '));
+});
+
 /* run */
 const SHOTS = {
   results: async () => { await load(); await startAs('practice'); await playAll('practice'); await until(() => vis('transition'), 't'); $('trResults').click(); await until(() => vis('results'), 'r'); },

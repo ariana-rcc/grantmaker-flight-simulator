@@ -139,6 +139,7 @@ legend{margin-bottom:var(--s1);padding:0}
 .seg label{display:flex;justify-content:center;align-items:center;gap:0}
 .seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .q{font-size:var(--fs-sm);margin:0 0 var(--s1)}
+.q + .hint{margin:calc(-1 * var(--s1) + 2px) 0 var(--s1)}
 .slider{display:grid;grid-template-columns:minmax(0,1fr) 56px;column-gap:var(--s1);align-items:center}
 .slider .ends{grid-column:1;display:flex;justify-content:space-between;font-size:var(--fs-sm);color:var(--text-2);margin-top:-8px}
 input[type=range]{--v:50%;width:100%;height:44px;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
@@ -226,6 +227,9 @@ details[open]>summary::before{transform:rotate(45deg)}
 @media(max-width:820px){.bcols{grid-template-columns:minmax(0,1fr)}}
 tr.you td{font-weight:var(--w-bold)}
 #calSvg{width:100%;height:auto;display:block;margin-top:var(--s1)}
+#rpCalWrap{max-width:560px}
+#rpCalSvg{width:100%;height:auto;display:block;margin-top:var(--s1)}
+.tile .profile-line{margin-top:var(--s1);color:var(--text)}
 .x2{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:var(--s1);margin-top:var(--s2);font-size:var(--fs-sm)}
 .x2 div{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--s1);text-align:center}
 .x2 .h{background:none;border:0;font-weight:var(--w-bold);color:var(--text-2);padding:4px}
@@ -330,8 +334,8 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
       <h3>Each case takes 3 to 5 minutes</h3>
       <ol class="steps">
         <li><i>1</i><span>Read the proposal: the ask, the minimum and the full text as posted.</span></li>
-        <li><i>2</i><span>Fund or don't fund, then forecast: did it deliver its main output within 12 months, and did the team raise further funding within 18 months?</span></li>
-        <li><i>3</i><span>Claude, playing a skeptical senior grantmaker, asks three questions about your reasoning. You may revise your forecasts once.</span></li>
+        <li><i>2</i><span>Fund or don't fund, then forecast: did Manifund's regrantors fund it, did it deliver its main output within 12 months, and did the team raise further funding within 18 months?</span></li>
+        <li><i>3</i><span>Claude, playing a skeptical senior grantmaker, asks three questions about your reasoning. You may revise your three forecasts once.</span></li>
         <li><i>4</i><span>In Practice, the reveal: what happened, what the regrantors decided and why, and how your forecasts scored against Claude and simple baselines.</span></li>
       </ol>
       <div class="mt3 actions">
@@ -375,7 +379,10 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
           </div>
         </fieldset>
         <fieldset><legend>Your forecasts</legend>
-          <p class="q" id="qDelivered">Within 12 months, did it deliver its main stated output?</p>
+          <p class="q" id="qFunded">Chance the regrantors funded it</p>
+          <p class="small muted hint" id="hFunded">Your own call is the button above. This is your guess at what the experts decided.</p>
+          <div class="slider"><input type="range" id="pFunded" min="0" max="100" step="5" value="50" aria-labelledby="qFunded" aria-describedby="hFunded"><output id="oFunded" for="pFunded">50%</output><div class="ends"><span>Surely not</span><span>Surely yes</span></div></div>
+          <p class="mt2 q" id="qDelivered">Within 12 months, did it deliver its main stated output?</p>
           <div class="slider"><input type="range" id="pDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered"><output id="oDelivered" for="pDelivered">50%</output><div class="ends"><span>Surely not</span><span>Surely yes</span></div></div>
           <p class="mt2 q" id="qFollow">Within 18 months, did the team raise further funding from any source?</p>
           <div class="slider"><input type="range" id="pFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow"><output id="oFollow" for="pFollow">50%</output><div class="ends"><span>Surely not</span><span>Surely yes</span></div></div>
@@ -394,7 +401,12 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
         <ol class="qs" id="sparQs" aria-live="polite"></ol>
         <p class="status mb1" id="sparNote"></p>
         <fieldset><legend>Revise once, if they changed your mind</legend>
-          <p class="q" id="qDelivered2">Delivered its main output within 12 months?</p>
+          <div id="revFundedWrap">
+          <p class="q" id="qFunded2">Chance the regrantors funded it?</p>
+          <p class="was" id="wasFunded"></p>
+          <div class="slider"><input type="range" id="rFunded" min="0" max="100" step="5" value="50" aria-labelledby="qFunded2"><output id="orFunded" for="rFunded">50%</output></div>
+          </div>
+          <p class="mt2 q" id="qDelivered2">Delivered its main output within 12 months?</p>
           <p class="was" id="wasDelivered"></p>
           <div class="slider"><input type="range" id="rDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered2"><output id="orDelivered" for="rDelivered">50%</output></div>
           <p class="mt2 q" id="qFollow2">Raised further funding within 18 months?</p>
@@ -474,11 +486,12 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
 
   <details class="mt3" id="compareWrap">
     <summary>Compared with Claude and simple baselines (Practice)</summary>
-    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="bdRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th><th class="num">Predicting the experts</th></tr></thead><tbody id="bdRows"></tbody></table></div>
     <p class="small muted mt1">Points on your Practice cases, averaged across cases: +100 is perfect and 0 is answering 50% on everything. Brier scores (lower is better) are shown small for reference. Outcomes are automatic checks unless verified by hand.</p>
     <p class="small muted mt1">Base rate always predicts how often each outcome happened across cases. Beating it shows skill beyond guessing the common outcome.</p>
+    <p class="small muted mt1">Predicting the experts: your chance that the regrantors funded each project, in points against always guessing how often they funded (0). Not scored in Practice. Your Fund / Don't fund button is your own call and is not part of it.</p>
     <details id="bdMoreWrap"><summary>More baselines</summary>
-      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="bdMore"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th><th class="num">Predicting the experts</th></tr></thead><tbody id="bdMore"></tbody></table></div>
       <p class="small muted mt1 mb0">Word count gives longer proposals higher probabilities. It shows how much length alone predicts.</p>
     </details>
     <h4 class="mt3">Your profile</h4>
@@ -510,6 +523,7 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
         <th aria-sort="none"><button type="button" class="sort" data-sort="follow">Follow-on funding?</button></th>
         <th aria-sort="none"><button type="button" class="sort" data-sort="verdict">Verdict</button></th>
         <th>Evidence</th>
+        <th aria-sort="none"><button type="button" class="sort" data-sort="experts">Chance they funded it</button></th>
       </tr></thead>
       <tbody id="resRows"></tbody>
     </table>
@@ -521,15 +535,21 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
   <p class="kicker muted">For the funder</p>
   <h2>Screening report</h2>
   <p class="lead" id="rpNote">Loading...</p>
-  <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Points</th><th class="num">Base rate</th><th class="num">Same call as regrantors</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Points</th><th class="num">Base rate</th><th class="num">Same call as regrantors</th><th class="num">Predicting the experts</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
+  <p class="small muted mt1" id="rpRankNote"></p>
+  <div class="panel mt3" id="rpCalWrap" hidden>
+    <h3>Predicting the experts: calibration, all candidates</h3>
+    <p class="small muted mt1" id="rpCalCaption"></p>
+    <svg id="rpCalSvg" role="img" aria-label="Calibration chart, all candidates: stated chance the regrantors funded a project against the share they funded"></svg>
+  </div>
   <div id="rpDetail" hidden class="mt4">
     <h3 id="rpName">Candidate</h3>
-    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Points</th></tr></thead><tbody id="rpCases"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Points</th><th class="num">Chance they funded it</th></tr></thead><tbody id="rpCases"></tbody></table></div>
     <h3 class="mt3">On the same cases</h3>
-    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th><th class="num">Predicting the experts</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
     <p class="small muted mt1">Points averaged across these cases: +100 is perfect, 0 is answering 50%. Base rate always predicts how often each outcome happened across cases. Beating it shows skill beyond guessing the common outcome.</p>
     <details><summary>More baselines</summary>
-      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpMore"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th><th class="num">Predicting the experts</th></tr></thead><tbody id="rpMore"></tbody></table></div>
     </details>
     <div class="actions"><button class="btn" type="button" id="rpOpen">Open full results</button><button class="btn ghost" type="button" id="rpCopy">Copy report as text</button></div>
     <p class="status" id="rpCopyNote" role="status"></p>
@@ -553,6 +573,10 @@ const pct = p => Math.round(p * 100) + '%';
 const fmtDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}); };
 const CAT = {technical: 'Technical research', governance: 'Governance and policy', fieldbuilding: 'Field-building', tools: 'Tools and infrastructure', other: 'Other'};
 const QS = ['delivered', 'follow_on'];
+/* the funded forecast ("did the regrantors fund it?") came later: older records lack it and are left out of its scores */
+const hasFunded = p => !!p && typeof p.funded === 'number';
+/* outcomes with funded = the real decision; answers loaded into the database before funded existed lack it */
+const withFunded = (o, funded) => o && (o.funded || typeof funded !== 'boolean' ? o : Object.assign({}, o, {funded: {value: funded, source: 'verified'}}));
 
 let state = {player: null, forecasts: {}};
 let db = null, uid = null, sample = null, dirty = false, cur = null, editor = false, openedAt = null;
@@ -726,20 +750,22 @@ function next() {
   const f = state.forecasts[c.id];
   if (f && f.stage === 'decided') { startSpar(); return; }
   $('fundYes').checked = false; $('fundNo').checked = false;
-  $('pDelivered').value = 50; $('pFollow').value = 50; $('rationale').value = '';
+  $('pFunded').value = 50; $('pDelivered').value = 50; $('pFollow').value = 50; $('rationale').value = '';
   $('saveNote').textContent = '';
   openedAt = new Date().toISOString();
   dirty = false; syncForm(); showPlay('decide');
 }
 
 function syncForm() {
+  $('oFunded').textContent = $('pFunded').value + '%';
+  $('orFunded').textContent = $('rFunded').value + '%';
   $('oDelivered').textContent = $('pDelivered').value + '%';
   $('oFollow').textContent = $('pFollow').value + '%';
   $('orDelivered').textContent = $('rDelivered').value + '%';
   $('orFollow').textContent = $('rFollow').value + '%';
   $('rCount').textContent = $('rationale').value.length;
   /* sliders: filled track, and the value turns slate away from 50% and ochre at the extremes */
-  for (const id of ['pDelivered', 'pFollow', 'rDelivered', 'rFollow']) {
+  for (const id of ['pFunded', 'pDelivered', 'pFollow', 'rFunded', 'rDelivered', 'rFollow']) {
     const r = $(id), v = +r.value, out = r.nextElementSibling;
     r.style.setProperty('--v', v + '%');
     out.className = v <= 15 || v >= 85 ? 'ext' : v !== 50 ? 'lean' : '';
@@ -749,7 +775,8 @@ function syncForm() {
   $('saveBtn').disabled = !($('fundYes').checked || $('fundNo').checked);
   const f = cur && state.forecasts[cur.id];
   if (f && f.p) {
-    const changed = +$('rDelivered').value !== Math.round(f.p.delivered * 100) || +$('rFollow').value !== Math.round(f.p.follow_on * 100);
+    const changed = +$('rDelivered').value !== Math.round(f.p.delivered * 100) || +$('rFollow').value !== Math.round(f.p.follow_on * 100) ||
+      (hasFunded(f.p) && +$('rFunded').value !== Math.round(f.p.funded * 100));
     $('sparBtn').textContent = changed ? 'Save revised forecasts' : 'Keep my forecasts';
   }
 }
@@ -757,7 +784,7 @@ function syncForm() {
 /* sparring partner: sees only what the player saw plus their decision; never outcomes */
 function sparPrompt(c, f) {
   const text = (state.player.namesHidden ? c.proposal_text_redacted : c.proposal_text).slice(0, 24000);
-  return `You are a senior AI safety grantmaker coaching a new colleague. You will see a grant proposal as it was first posted on ${c.posted_date}, and the colleague's decision: fund or pass, two probabilities, and a short rationale.
+  return `You are a senior AI safety grantmaker coaching a new colleague. You will see a grant proposal as it was first posted on ${c.posted_date}, and the colleague's decision: fund or pass, their forecasts, and a short rationale.
 
 Ask exactly 3 short, pointed questions that test their reasoning. Draw from:
 - Adverse selection: why has nobody else funded this yet?
@@ -774,7 +801,7 @@ Rules: you know nothing about what happened after the proposal was posted; never
 <ask_usd>${c.ask_usd}</ask_usd>
 <minimum_usd>${c.min_funding_usd}</minimum_usd>
 <decision>${f.fund ? 'fund' : 'pass'}</decision>
-<forecasts>delivered within 12 months: ${pct(f.p.delivered)}; further funding within 18 months: ${pct(f.p.follow_on)}</forecasts>
+<forecasts>${hasFunded(f.p) ? `regrantors funded it: ${pct(f.p.funded)}; ` : ''}delivered within 12 months: ${pct(f.p.delivered)}; further funding within 18 months: ${pct(f.p.follow_on)}</forecasts>
 <rationale>${f.rationale || '(none given)'}</rationale>`;
 }
 
@@ -794,6 +821,10 @@ function showQuestions(text) {
 async function startSpar() {
   const c = cur, f = state.forecasts[c.id];
   $('rDelivered').value = Math.round(f.p.delivered * 100); $('rFollow').value = Math.round(f.p.follow_on * 100);
+  /* a case decided before the funded forecast existed has nothing to revise there */
+  $('revFundedWrap').hidden = !hasFunded(f.p);
+  $('rFunded').value = hasFunded(f.p) ? Math.round(f.p.funded * 100) : 50;
+  $('wasFunded').textContent = hasFunded(f.p) ? 'You said ' + pct(f.p.funded) : '';
   $('wasDelivered').textContent = 'You said ' + pct(f.p.delivered);
   $('wasFollow').textContent = 'You said ' + pct(f.p.follow_on);
   $('sparNote').textContent = ''; $('sparQs').replaceChildren();
@@ -858,6 +889,16 @@ function pointsRow(x, best, orig) {
   return row;
 }
 
+/* your own call beside your guess at the experts, e.g. "You'd fund it · You thought 30% the experts did · They didn't → +52".
+   Points here are against always guessing the practice base rate r: 100 x (1 - (p - y)^2 / r(1 - r)). */
+function fundedLine(f, fin, funded, r) {
+  const p = hasFunded(fin) ? fin.funded : hasFunded(f.p) ? f.p.funded : null;
+  if (p === null) return '';
+  const y = funded ? 1 : 0, bb = r > 0 && r < 1 ? r * (1 - r) : null;
+  const pts = bb === null ? '' : ` → ${fmtPts(Math.round(100 * (1 - (p - y) ** 2 / bb)))} (0 is always guessing ${pct(r)})`;
+  return `Funding: You'd ${f.fund ? 'fund' : 'pass on'} it · You thought ${pct(p)} the experts did · They ${funded ? 'did' : 'didn\u2019t'}${pts}`;
+}
+
 function commentBlock(x) {
   const q = el('blockquote'), by = el('div', null, 'by');
   by.append(el('span', x.reg ? 'Regrantor' : 'Community', 'who-tag' + (x.reg ? ' reg' : '')),
@@ -908,6 +949,8 @@ function reveal() {
         : `${lab}: you said ${pct(fin[q])}, it ${o ? 'happened' : 'didn\'t'} → ${fmtPts(P((fin[q] - (o ? 1 : 0)) ** 2))}`;
     });
     bars.insertBefore(el('p', per.join(' · '), 'pbreak'), bars.children[2]);
+    const fl = fundedLine(f, fin, d.funded, b.base_rate && b.base_rate.funded);
+    if (fl) bars.insertBefore(el('p', fl, 'pbreak'), bars.children[3]);
   }
   $('rvClaudeNote').textContent = [
     b.claude && b.claude.recognized ? '* Claude recognised this project, so its score here may benefit from hindsight.' : '',
@@ -936,7 +979,7 @@ function evalRows(list, getOutcomes, getBase) {
     const items = xs.map(x => ({p: getP(x), outcomes: getOutcomes(x)}));
     const b = S.brier(items);
     const base = S.brier(xs.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
-    return {name, you, items, b, skill: S.skill(b.overall, base)};
+    return {name, you, items, b, skill: S.skill(b.overall, base), experts: S.skillVsBase(items, 'funded').points};
   };
   const rows = [rowOf('You', list, x => finalP(x.f), true), rowOf('You, before sparring', list, x => x.f.p)];
   const withClaude = list.filter(x => getBase(x).claude);
@@ -947,6 +990,14 @@ function evalRows(list, getOutcomes, getBase) {
   }
   rows.push(rowOf('Regrantors', list, x => getBase(x).regrantors), rowOf('Base rate', list, x => getBase(x).base_rate),
             Object.assign(rowOf('Word count', list, x => getBase(x).word_count), {extra: true}));
+  /* the funded question: the base rate is the reference (0 by definition); the regrantors' decision is the answer
+     itself, so it is not shown; Claude has no blind funded forecast (its fund / pass calls were not made blind) */
+  const youSv = S.skillVsBase(rows[0].items, 'funded');
+  for (const r of rows) {
+    if (r.name === 'Base rate') r.experts = youSv.points === null ? null : 0;
+    else if (r.name === 'Regrantors') r.expertsText = '\u2014';
+    else if (/^Claude/.test(r.name)) r.expertsText = 'Not available (not blind)';
+  }
   const base = S.brier(list.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
   return {base, rows};
 }
@@ -957,7 +1008,8 @@ function fillCompare(tbody, rows, moreBody) {
     if (r.extra && !moreBody) continue;
     const tr = el('tr', null, r.you ? 'you' : '');
     tr.append(el('td', r.name), el('td', fmtPts(P(r.b.overall)), 'num'), el('td', fmtPts(P(r.b.per.delivered.brier)), 'num'),
-              el('td', fmtPts(P(r.b.per.follow_on.brier)), 'num'), el('td', f2(r.b.overall), 'num small muted'));
+              el('td', fmtPts(P(r.b.per.follow_on.brier)), 'num'), el('td', f2(r.b.overall), 'num small muted'),
+              el('td', r.expertsText || fmtRound(r.experts), 'num' + (r.expertsText ? ' small muted' : '')));
     (r.extra ? moreBody : tbody).append(tr);
   }
 }
@@ -1024,14 +1076,36 @@ function resultRows(forecasts, answers) {
       r.title = src.title || c.title;
       r.funded = screening ? src.funded : src.decision.funded;
       r.amount = screening ? null : (src.decision.funded ? src.decision.amount_usd : 0);
-      r.delivered = o.delivered.value; r.follow = o.follow_on.value; r.out = o;
+      r.delivered = o.delivered.value; r.follow = o.follow_on.value; r.out = withFunded(o, r.funded);
       r.base = src.baselines ? src.baselines.base_rate : null;
     }
     r.verdict = verdictOf(r.fund, r.delivered);
     r.disagree = r.funded !== undefined && r.fund !== r.funded;
+    r.pf = hasFunded(p) ? p.funded : hasFunded(f.p) ? f.p.funded : null;
+    r.fundedPts = null;
     rows.push(r);
   }
+  for (const t of ['Practice', 'Screening']) setFundedPoints(rows.filter(x => x.type === t && !x.hidden));
   return rows;
+}
+/* each case's points for the funded question: 100 x (1 - (p - y)^2 / Brier(base)), with Brier(base) from the whole set
+   (Practice or Screening), so the cases average to that set's skillVsBase points. Empty when unavailable. */
+function setFundedPoints(rows) {
+  const sv = S.skillVsBase(rows.map(r => ({p: r.p, outcomes: r.out})), 'funded');
+  for (const r of rows) r.fundedPts = sv.brierBase > 0 && r.pf !== null && typeof r.funded === 'boolean'
+    ? 100 * (1 - (r.pf - (r.funded ? 1 : 0)) ** 2 / sv.brierBase) : null;
+}
+/* "Predicting the experts": points against the base rate, then pairwise accuracy, bar and calibration in words */
+const BIAS_BAND = 0.10, SLOPE_OVER = 0.8, SLOPE_UNDER = 1.25;
+const fmtRound = x => x === null || x === undefined ? 'Not available' : fmtPts(Math.round(x));
+const signed2 = x => (x > 0 ? '+' : x < 0 ? '\u2212' : '') + Math.abs(x).toFixed(2);
+function expertsProfile(items) {
+  const sv = S.skillVsBase(items, 'funded'), a = S.auc(items, 'funded'), bi = S.bias(items, 'funded'), fit = S.calibrationFit(items, 'funded');
+  const bar = bi === null ? 'Bar: not available' : `Bar: ${bi > BIAS_BAND ? 'Generous' : bi < -BIAS_BAND ? 'Strict' : 'Matched'} (${signed2(bi)})`;
+  const cal = 'Calibration: ' + (fit === null ? 'Not enough data' : fit.slope < SLOPE_OVER ? `Overconfident (slope ${fit.slope.toFixed(2)})`
+    : fit.slope > SLOPE_UNDER ? `Underconfident (slope ${fit.slope.toFixed(2)})` : `Well calibrated (slope ${fit.slope.toFixed(2)})`);
+  const pw = a === null ? 'Pairwise accuracy: not available' : `Pairwise accuracy ${pct(a)}`;
+  return {sv, auc: a, bias: bi, fit, mu: S.murphy(items, 'funded'), parts: [pw, bar, cal], line: [pw, bar, cal].join(' · ')};
 }
 const funderText = r => r.funded === undefined ? 'Not shown' : r.funded
   ? 'Funded' + (r.amount ? ' · ' + money(r.amount) : r.amount === null ? ' · amount not available' : '')
@@ -1112,6 +1186,14 @@ function renderResults(opts = {}) {
       tile('Hit rate', sc.fundedN ? `${sc.fundedHit} of ${sc.fundedN}` : 'Not available',
            `of projects you would fund delivered. Didn\u2019t fund: ${sc.passedHit} of ${sc.passedN} delivered anyway.`),
       (() => { const t = tile('Score (points)', sc.brier === null ? 'Not available' : fmtPts(P(sc.brier)), scoreNote(sc)); t.append(gauge(sc.brier, sc.baseBrier)); return t; })(),
+      (() => {
+        const ex = expertsProfile(sc.items), sv = ex.sv;
+        const t = tile('Predicting the experts', fmtRound(sv.points),
+          sv.n ? `Points against always guessing the base rate (0). Base rate ${pct(sv.baseRate)} · Brier ${f2(sv.brier)}.` : 'No funded forecasts on these cases.');
+        t.classList.add('experts'); t.id = 'expertsTile';
+        if (sv.n) { const pl = el('p', null, 'profile-line'); ex.parts.forEach((x, i) => { if (i) pl.append(el('br')); pl.append(x); }); pl.title = 'Pairwise accuracy: shown one funded and one unfunded proposal, how often you gave the funded one the higher chance. 50% is chance.'; t.append(pl); }
+        return t;
+      })(),
       tile('Time taken', fmtMin(sc.minutes), `${scr.length} of ${nScr} cases completed` + (sc.timed < scr.length ? `; timed on ${sc.timed}.` : '.')));
     $('resScreenNote').textContent = sc.unclear ? `${sc.unclear} case${sc.unclear === 1 ? '' : 's'} with delivery unclear ${sc.unclear === 1 ? 'is' : 'are'} left out of the hit rate.` : '';
   }
@@ -1125,6 +1207,7 @@ function renderResults(opts = {}) {
     pc.known ? `same call as the funder on ${pc.agree} of ${pc.known}` : '',
     pc.fundedN ? `${pc.fundedHit} of ${pc.fundedN} you would fund delivered` : '',
     pc.brier !== null ? `score ${fmtPts(P(pc.brier))} points` + (pc.baseBrier !== null ? ` (base rate ${fmtPts(P(pc.baseBrier))})` : '') : '',
+    (() => { const sv = S.skillVsBase(pc.items, 'funded'); return sv.points === null ? '' : `predicting the experts ${fmtRound(sv.points)} points (not scored)`; })(),
     pc.minutes !== null ? fmtMin(pc.minutes) : ''
   ].filter(Boolean).join(' · ') + '.';
 
@@ -1148,7 +1231,7 @@ function renderResults(opts = {}) {
   const list = CASES.filter(c => !c.holdout && c.reveal && isDone(forecasts[c.id])).map(c => ({c, f: forecasts[c.id]}));
   $('compareWrap').hidden = !list.length;
   if (list.length) {
-    const {base, rows: cmp} = evalRows(list, x => x.c.reveal.outcomes, x => x.c.reveal.baselines);
+    const {base, rows: cmp} = evalRows(list, x => withFunded(x.c.reveal.outcomes, x.c.reveal.decision.funded), x => x.c.reveal.baselines);
     fillCompare($('bdRows'), cmp, $('bdMore'));
     const pr = S.profile(cmp[0].items, list.map(x => ({fund: x.f.fund, good: x.c.reveal.outcomes.delivered.value})), base);
     const lab = $('bdLabels'); lab.replaceChildren();
@@ -1176,7 +1259,8 @@ function syncFilterButtons() {
 const SORT_VAL = {
   title: r => (r.hidden ? r.titleShown : r.title).toLowerCase(), type: r => r.type, call: r => (r.fund ? 0 : 1) + r.p.delivered,
   funder: r => r.funded === undefined ? 3 : r.funded ? 0 : 1, delivered: r => ({yes: 0, no: 1, unclear: 2, na: 3})[yesNo(r.delivered)],
-  follow: r => ({yes: 0, no: 1, unclear: 2, na: 3})[yesNo(r.follow)], verdict: r => r.verdict
+  follow: r => ({yes: 0, no: 1, unclear: 2, na: 3})[yesNo(r.follow)], verdict: r => r.verdict,
+  experts: r => r.pf === null ? 2 : r.pf
 };
 function visibleRows() {
   let rows = res.rows.filter(r => res.filter === 'all' || (res.filter === 'screening' && r.type === 'Screening') ||
@@ -1201,7 +1285,7 @@ function renderResultRows() {
   const rows = visibleRows();
   if (!rows.length) {
     const tr = el('tr'), td = el('td', res.filter === 'disagree' ? 'You made the same call as the funder on every case shown here.' : 'No finished cases in this view yet.', 'na');
-    td.colSpan = 8; tr.append(td); tb.append(tr); return;
+    td.colSpan = 9; tr.append(td); tb.append(tr); return;
   }
   for (const r of rows) {
     const tr = el('tr', null, 'row' + (res.open.has(r.id) ? ' open' : '')), open = res.open.has(r.id);
@@ -1218,14 +1302,19 @@ function renderResultRows() {
       if (!tdEv.childNodes.length) tdEv.append(el('span', r.out.delivered.evidence ? 'None' : 'Not available', 'na'));
     } else tdEv.append(el('span', 'Not shown', 'na'));
     tr.append(tdCase, tdType, el('td', callText(r)), el('td', funderText(r), r.funded === undefined ? 'na' : ''),
-              ynCell(r.delivered, r.hidden), ynCell(r.follow, r.hidden), el('td', r.verdict, 'yn ' + VERDICT_CLASS[r.verdict]), tdEv);
+              ynCell(r.delivered, r.hidden), ynCell(r.follow, r.hidden), el('td', r.verdict, 'yn ' + VERDICT_CLASS[r.verdict]), tdEv, expertsCell(r));
     tr.addEventListener('click', () => { res.open.has(r.id) ? res.open.delete(r.id) : res.open.add(r.id); renderResultRows(); });
     tb.append(tr);
     if (open) tb.append(detailRow(r));
   }
 }
+function expertsCell(r) {
+  const td = el('td', r.pf === null ? 'Not given' : pct(r.pf), 'num' + (r.pf === null ? ' na' : ''));
+  if (r.fundedPts !== null) td.append(' ', el('span', fmtRound(r.fundedPts), 'small muted'));
+  return td;
+}
 function detailRow(r) {
-  const tr = el('tr', null, 'more'), td = el('td'); td.colSpan = 8;
+  const tr = el('tr', null, 'more'), td = el('td'); td.colSpan = 9;
   const g = el('div', null, 'more-grid');
   const part = (h, o, label) => {
     const d = el('div'); d.append(el('h5', h));
@@ -1239,6 +1328,8 @@ function detailRow(r) {
   };
   const mine = el('div');
   mine.append(el('h5', 'Your forecasts'), el('p', `Delivered: ${pct(r.p.delivered)} · Follow-on: ${pct(r.p.follow_on)}` + (r.f.revised ? ` (revised from ${pct(r.f.p.delivered)} and ${pct(r.f.p.follow_on)})` : '')));
+  if (r.pf !== null) mine.append(el('p', `Chance the regrantors funded it: ${pct(r.pf)}` + (r.f.revised && hasFunded(r.f.p) && r.f.p.funded !== r.pf ? ` (revised from ${pct(r.f.p.funded)})` : '')
+    + (r.fundedPts !== null ? ` · ${fmtRound(r.fundedPts)} points against the base rate` : '')));
   if (r.f.rationale) mine.append(el('p', '“' + r.f.rationale + '”', 'small'));
   g.append(mine, part('Delivered within 12 months?', r.out && r.out.delivered), part('Follow-on funding within 18 months?', r.out && r.out.follow_on));
   td.append(g); tr.append(td);
@@ -1249,7 +1340,7 @@ function resultsCsv() {
   const q = v => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const word = (v, hidden) => hidden ? 'not shown' : ({yes: 'yes', no: 'no', unclear: 'unclear', na: 'not available'})[yesNo(v)];
   const head = ['case_id', 'type', 'title', 'manifund_url', 'your_call', 'your_p_delivered', 'your_p_follow_on', 'funder_decision', 'amount_usd',
-                'delivered', 'follow_on', 'verdict', 'delivery_evidence', 'follow_on_evidence', 'minutes', 'brier', 'points'];
+                'delivered', 'follow_on', 'verdict', 'delivery_evidence', 'follow_on_evidence', 'p_funded', 'revised_p_funded', 'funded_points', 'minutes', 'brier', 'points'];
   const lines = [head.join(',')];
   for (const r of visibleRows()) {
     const bs = r.out ? S.brier([{p: r.p, outcomes: r.out}]).overall : null;  /* this case's Brier, as stored scoring computes it */
@@ -1257,6 +1348,8 @@ function resultsCsv() {
       r.funded === undefined ? 'not shown' : r.funded ? 'funded' : 'not funded', r.funded && r.amount ? r.amount : (r.funded ? 'not available' : ''),
       word(r.delivered, r.hidden), word(r.follow, r.hidden), r.verdict,
       r.out ? okUrls(r.out.delivered.evidence).join(' ') : '', r.out ? okUrls(r.out.follow_on.evidence).join(' ') : '',
+      hasFunded(r.f.p) ? r.f.p.funded : '', r.f.revised && r.f.revised_p && hasFunded(r.f.revised_p) ? r.f.revised_p.funded : '',
+      r.fundedPts === null ? '' : +r.fundedPts.toFixed(1),
       r.minutes === null ? '' : Math.round(r.minutes), bs === null ? '' : +bs.toFixed(4), bs === null ? '' : P(bs)].map(q).join(','));
   }
   return lines.join('\n') + '\n';
@@ -1309,20 +1402,44 @@ async function renderReport() {
     $('rpNote').textContent = cands.length
       ? `${cands.length} candidate${cands.length === 1 ? '' : 's'} with screening answers. Choose one for the case-by-case report.`
       : 'No candidate has finished a screening case yet. Candidates need Contributor access for their answers to reach you.';
-    const tb = $('rpRows');
-    cands.forEach((cd, i) => {
-      const {base, rows} = evalRows(cd.list, x => x.a.outcomes, x => x.a.baselines);
+    const tb = $('rpRows'), nScr = CASES.filter(c => c.holdout).length;
+    for (const cd of cands) {
+      const {base, rows} = evalRows(cd.list, x => withFunded(x.a.outcomes, x.a.funded), x => x.a.baselines);
       const you = rows[0];
-      const dec = S.decisions(cd.list.map(x => ({fund: x.f.fund, expert: x.a.funded, good: x.a.outcomes.delivered.value})));
-      const pr = cd.list.length >= 10 ? S.profile(you.items, cd.list.map(x => ({fund: x.f.fund, good: x.a.outcomes.delivered.value})), base) : null;
-      cd.rows = rows; cd.dec = dec; cd.pr = pr;
+      cd.base = base; cd.rows = rows;
+      cd.dec = S.decisions(cd.list.map(x => ({fund: x.f.fund, expert: x.a.funded, good: x.a.outcomes.delivered.value})));
+      cd.pr = cd.list.length >= 10 ? S.profile(you.items, cd.list.map(x => ({fund: x.f.fund, good: x.a.outcomes.delivered.value})), base) : null;
+      cd.ex = expertsProfile(you.items);
+    }
+    /* rank by funded points shrunk toward a prior: 0 (no skill beyond the base rate) until 10 candidates have finished
+       Screening, then the mean points of those who have */
+    const done = cands.filter(cd => cd.list.length >= nScr && cd.ex.sv.points !== null);
+    const prior = done.length >= 10 ? done.reduce((a, cd) => a + cd.ex.sv.points, 0) / done.length : 0;
+    for (const cd of cands) cd.rank = S.shrink(cd.ex.sv.points, cd.ex.sv.n, prior);
+    cands.sort((a, b) => (b.rank === null ? -Infinity : b.rank) - (a.rank === null ? -Infinity : a.rank));
+    cands.forEach((cd, i) => {
+      const you = cd.rows[0];
       const tr = el('tr'), td = el('td'), b = el('button', cd.name, 'pick'); b.type = 'button';
       b.addEventListener('click', () => reportDetail(i)); td.append(b);
       const tdPts = el('td', fmtPts(P(you.b.overall)) + ' ', 'num'); tdPts.append(el('span', 'Brier ' + f2(you.b.overall), 'small muted'));
-      tr.append(td, el('td', String(cd.list.length), 'num'), tdPts, el('td', fmtPts(P(base)), 'num'),
-                el('td', pctOrDash(dec.agreeRate), 'num'), el('td', pr ? (pr.labels.join(', ') || 'No warning signs') : 'After 10 cases'));
+      const tdEx = el('td', fmtRound(cd.rank) + ' ', 'num');
+      if (cd.ex.sv.points !== null) tdEx.append(el('span', 'raw ' + fmtRound(cd.ex.sv.points), 'small muted'));
+      tr.append(td, el('td', String(cd.list.length), 'num'), tdPts, el('td', fmtPts(P(cd.base)), 'num'),
+                el('td', pctOrDash(cd.dec.agreeRate), 'num'), tdEx, el('td', cd.pr ? (cd.pr.labels.join(', ') || 'No warning signs') : 'After 10 cases'));
       tb.append(tr);
     });
+    $('rpRankNote').textContent = cands.length ? `Ranked by Predicting the experts: points against always guessing the base rate, pulled toward ${done.length >= 10 ? `the mean of the ${done.length} candidates who finished (${fmtRound(prior)})` : '0 until 10 candidates have finished Screening'} by n / (n + ${S.SHRINK_K}), so a score on few cases counts for less. The raw points are in small text.` : '';
+    /* one pooled calibration chart for the funded question across every candidate */
+    const pooled = [];
+    for (const cd of cands) for (const it of cd.rows[0].items) {
+      const v = it.outcomes.funded && it.outcomes.funded.value;
+      if (hasFunded(it.p) && typeof v === 'boolean') pooled.push({p: {delivered: it.p.funded}, outcomes: {delivered: {value: v}, follow_on: {value: null}}});
+    }
+    $('rpCalWrap').hidden = !pooled.length;
+    if (pooled.length) {
+      $('rpCalCaption').textContent = `${pooled.length} forecasts from ${cands.length} candidate${cands.length === 1 ? '' : 's'}, in five bins. Each dot is a bin, labelled with its count; on the dashed line is perfectly calibrated. Grey dots have fewer than 10 forecasts.`;
+      drawCal($('rpCalSvg'), pooled, {x: 'Stated chance the regrantors funded it', y: 'Share funded'});
+    }
   } catch (err) {
     $('rpNote').textContent = 'Only the page owner and editors can see the report.';
   }
@@ -1332,10 +1449,14 @@ function reportText(cd) {
   const you = cd.rows[0];
   const lines = [`Screening report: ${cd.name}`, `${cd.list.length} cases. Score ${fmtPts(P(you.b.overall))} points (+100 perfect, 0 = always 50%; Brier ${f2(you.b.overall)}). Same call as regrantors on ${pctOrDash(cd.dec.agreeRate)}.`];
   if (cd.pr) lines.push('Profile: ' + (cd.pr.labels.join(', ') || 'no warning signs'));
-  lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | points');
+  const ex = cd.ex, sv = ex.sv;
+  lines.push(sv.n ? `Predicting the experts: ${fmtRound(sv.points)} points against the base rate (ranked ${fmtRound(cd.rank)} after shrinkage; base rate ${pct(sv.baseRate)}, Brier ${f2(sv.brier)}, ${sv.n} cases). ${ex.line}.`
+    : 'Predicting the experts: no funded forecasts.');
+  if (ex.mu) lines.push(`Murphy (funded): reliability ${ex.mu.reliability.toFixed(3)} (lower is better), resolution ${ex.mu.resolution.toFixed(3)} (higher is better), uncertainty ${ex.mu.uncertainty.toFixed(3)}.`);
+  lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | points | chance funded');
   for (const x of cd.list) {
     const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? 'unresolved' : v ? 'yes' : 'no';
-    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : "don't fund"} | ${x.a.funded ? 'funded' : 'not funded'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${fmtPts(P(S.brier([{p, outcomes: o}]).overall))}`);
+    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : "don't fund"} | ${x.a.funded ? 'funded' : 'not funded'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${fmtPts(P(S.brier([{p, outcomes: o}]).overall))} | ${hasFunded(p) ? pct(p.funded) : 'not given'}`);
   }
   lines.push('', 'Same cases, points: ' + cd.rows.map(r => `${r.name} ${fmtPts(P(r.b.overall))}`).join('; '));
   lines.push('Outcomes are automatic proxies unless marked verified in the case file.');
@@ -1351,7 +1472,8 @@ function reportDetail(i) {
     const tr = el('tr');
     tr.append(el('td', x.a.title), el('td', x.f.fund ? 'Fund' : "Don't fund"), el('td', x.a.funded ? 'Funded' : 'Not funded'),
               el('td', `${pct(p.delivered)} → ${yn(o.delivered.value)}`, 'num'), el('td', `${pct(p.follow_on)} → ${yn(o.follow_on.value)}`, 'num'),
-              el('td', fmtPts(P(S.brier([{p, outcomes: o}]).overall)), 'num'));
+              el('td', fmtPts(P(S.brier([{p, outcomes: o}]).overall)), 'num'),
+              el('td', hasFunded(p) ? `${pct(p.funded)} → ${x.a.funded ? 'yes' : 'no'}` : 'Not given', 'num'));
     tb.append(tr);
   }
   fillCompare($('rpCompare'), cd.rows, $('rpMore'));
@@ -1408,14 +1530,14 @@ $('startForm').addEventListener('submit', async e => {
   next();
 });
 
-for (const id of ['pDelivered', 'pFollow', 'rationale', 'fundYes', 'fundNo', 'rDelivered', 'rFollow']) $(id).addEventListener('input', () => { dirty = true; syncForm(); });
+for (const id of ['pFunded', 'pDelivered', 'pFollow', 'rationale', 'fundYes', 'fundNo', 'rFunded', 'rDelivered', 'rFollow']) $(id).addEventListener('input', () => { dirty = true; syncForm(); });
 
 $('decisionForm').addEventListener('submit', async e => {
   e.preventDefault();
   const c = cur, now = new Date().toISOString();
   state.forecasts[c.id] = {
     case_id: c.id, mode: state.player.mode, stage: 'decided', fund: $('fundYes').checked,
-    p: {delivered: $('pDelivered').value / 100, follow_on: $('pFollow').value / 100},
+    p: {funded: $('pFunded').value / 100, delivered: $('pDelivered').value / 100, follow_on: $('pFollow').value / 100},
     rationale: $('rationale').value.slice(0, 300), names_hidden: state.player.namesHidden,
     revised: false, revised_p: null, sparring: '', opened_at: openedAt || now, created_at: now, updated_at: now
   };
@@ -1428,7 +1550,8 @@ $('sparForm').addEventListener('submit', async e => {
   e.preventDefault();
   const c = cur, f = state.forecasts[c.id];
   const rp = {delivered: $('rDelivered').value / 100, follow_on: $('rFollow').value / 100};
-  f.revised = rp.delivered !== f.p.delivered || rp.follow_on !== f.p.follow_on;
+  if (hasFunded(f.p)) rp.funded = $('rFunded').value / 100;
+  f.revised = rp.delivered !== f.p.delivered || rp.follow_on !== f.p.follow_on || (hasFunded(f.p) && rp.funded !== f.p.funded);
   f.revised_p = f.revised ? rp : null;
   f.stage = 'done'; f.updated_at = new Date().toISOString();
   dirty = false;

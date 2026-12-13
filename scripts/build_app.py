@@ -15,6 +15,11 @@ Baselines (spec: Scoring > Baselines shown beside the player)
   regrantors  0.7 for both questions if the regrantors funded it, else 0.3
   claude      Claude's hand-made forecasts from data/llm_baseline.json, with its recognition flag
 
+The funded question ("did the regrantors fund it?") resolves to the real decision, actual_decision.funded,
+and is carried as outcomes.funded beside delivered and follow_on. It has a base rate and a word-count
+baseline only: the regrantors' row would be the answer itself, and Claude's fund / pass answers in
+llm_baseline.json were not made blind, so neither is given for funded.
+
 app/index.html loads app/cases.json with fetch(); publish both files together.
 """
 import json
@@ -24,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ["id", "title", "title_hidden", "posted_date", "category", "ask_usd", "min_funding_usd",
           "proposal_text", "proposal_text_redacted", "word_count", "holdout"]
 QUESTIONS = ["delivered", "follow_on"]
+ALL_QUESTIONS = ["funded", *QUESTIONS]  # funded: did the regrantors fund it (the real decision)
 
 
 def main():
@@ -36,6 +42,7 @@ def main():
     for q in QUESTIONS:
         vals = [c["outcomes"][q]["value"] for c in practice if c["outcomes"][q]["value"] is not None]
         base_rate[q] = round(sum(vals) / len(vals), 3) if vals else 0.5
+    base_rate["funded"] = round(sum(c["actual_decision"]["funded"] for c in practice) / len(practice), 3) if practice else 0.5
     counts = sorted(c["word_count"] for c in cases)
 
     def word_pct(wc):
@@ -53,11 +60,14 @@ def main():
                 "decision": {k: d[k] for k in ("type", "funded", "amount_usd", "regrantor_usd", "crowd_usd", "funders")},
                 "reasoning": c["regrantor_reasoning"],
                 "community": c["community_comments"],
-                "outcomes": {q: {k: c["outcomes"][q][k] for k in ("value", "source", "note", "evidence")}
-                             for q in QUESTIONS},
+                "outcomes": {
+                    **{q: {k: c["outcomes"][q][k] for k in ("value", "source", "note", "evidence")} for q in QUESTIONS},
+                    "funded": {"value": d["funded"], "source": "verified",
+                               "note": "The real decision on Manifund.", "evidence": [c["manifund_url"]]},
+                },
                 "baselines": {
                     "base_rate": base_rate,
-                    "word_count": {q: word_pct(c["word_count"]) for q in QUESTIONS},
+                    "word_count": {q: word_pct(c["word_count"]) for q in ALL_QUESTIONS},
                     "regrantors": {q: reg for q in QUESTIONS},
                     **({"claude": {"delivered": cl["delivered"], "follow_on": cl["follow_on"],
                                    "recognized": cl["recognized"]}} if cl else {}),
