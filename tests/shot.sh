@@ -1,5 +1,5 @@
 #!/bin/sh
-# Screenshot a screen after a scripted run: sh tests/shot.sh <start|case|results|editor> <out.png> [scrollY] [width] [open row]
+# Screenshot a screen after a scripted run: sh tests/shot.sh <start|case|reveal|revealOpen|revealRevised|results|editor> <out.png> [scrollY or element id] [width] [open row]
 cd "$(dirname "$0")/.." || exit 1
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 P=$(mktemp -d)

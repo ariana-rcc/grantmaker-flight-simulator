@@ -27,6 +27,13 @@ var Scoring = (function () {
     return 1 - b / base;
   }
 
+  /* skill points against always answering 50%: +100 perfect, 0 = answering 50%, -300 = certain and wrong.
+     A straight rescaling of the Brier score, so it is still a proper scoring rule. null stays null. */
+  function skillPoints(b) {
+    if (b === null || b === undefined) return null;
+    return Math.round(100 * (1 - b / 0.25));
+  }
+
   /* five bins: 0-20, 20-40, 40-60, 60-80, 80-100% (a forecast of exactly 20% is in the second bin) */
   function binOf(p) { return p >= 1 ? 4 : Math.max(0, Math.floor(p * 5 + 1e-9)); }
   function calibration(items) {
@@ -81,5 +88,5 @@ var Scoring = (function () {
     return {labels: labels, strongest: best, skill: sk};
   }
 
-  return {QS: QS, brier: brier, skill: skill, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile};
+  return {QS: QS, brier: brier, skill: skill, skillPoints: skillPoints, binOf: binOf, calibration: calibration, decisions: decisions, profile: profile};
 })();

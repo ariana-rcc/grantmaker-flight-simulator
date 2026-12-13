@@ -37,6 +37,15 @@ close('always 50% scores .25', Scoring.brier(items.map(i => ({...i, p: {delivere
 close('skill vs base rate', Scoring.skill(.15, .25), .4);
 close('skill with no base', Scoring.skill(.15, null), null);
 
+close('points: Brier 0 is +100', Scoring.skillPoints(0), 100);
+close('points: Brier .25 (always 50%) is 0', Scoring.skillPoints(.25), 0);
+close('points: Brier 1 (certain and wrong) is -300', Scoring.skillPoints(1), -300);
+close('points: Brier .06 is +76', Scoring.skillPoints(.06), 76);
+close('points: Brier .09 is +64', Scoring.skillPoints(.09), 64);
+close('points: Brier .40 is -60', Scoring.skillPoints(.40), -60);
+close('points: no Brier stays null', Scoring.skillPoints(null), null);
+close('points keep the Brier ranking', Scoring.skillPoints(.1) > Scoring.skillPoints(.2), true);
+
 close('bin of 0', Scoring.binOf(0), 0);
 close('bin of 20%', Scoring.binOf(.2), 1);
 close('bin of 55%', Scoring.binOf(.55), 2);

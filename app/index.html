@@ -187,22 +187,37 @@ textarea{width:100%;min-height:96px;padding:10px 12px;border-radius:var(--radius
 .src{display:inline-block;font-size:var(--fs-sm);padding:2px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--subtle)}
 .rvcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);margin-top:var(--s4);align-items:start}
 @media(max-width:820px){.rvcols{grid-template-columns:minmax(0,1fr)}}
-.bars{display:grid;gap:var(--s1);margin-top:var(--s2)}
-.brow{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em;gap:var(--s1);align-items:center;font-size:var(--fs-sm)}
-.brow .t{position:relative;height:12px;border-radius:6px;background:var(--subtle);border:1px solid var(--border);overflow:hidden}
-.brow .t i{position:absolute;top:-2px;bottom:-2px;left:75%;border-left:2px dashed var(--text-2)}
-.brow .best{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--radius);background:color-mix(in srgb,var(--pos) 12%,var(--surface));color:var(--pos);font-weight:var(--w-bold)}
-.brow .t span{display:block;height:100%;background:var(--text-2)}
-.brow.you .t span{background:var(--accent)}
-.brow.you{font-weight:var(--w-bold)}
-.brow .n{text-align:right;font-variant-numeric:tabular-nums}
+/* points on one case: diverging bars around "answering 50%", fixed from -100 to +100 */
+.pts{--orig:0px;margin-top:var(--s2);font-size:var(--fs-sm)}
+.pts.has-orig{--orig:7em}
+.paxis,.prow{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) var(--orig);column-gap:var(--s1);align-items:center}
+.pts .t{position:relative;margin:0 3.4em}
+.paxis .t{height:20px;font-size:12px;color:var(--text-2)}
+.paxis .t span{position:absolute;top:0;white-space:nowrap}
+.paxis .t .lo{left:0;transform:translateX(-50%)}.paxis .t .mid{left:50%;transform:translateX(-50%)}.paxis .t .hi{right:0;transform:translateX(50%)}
+.prow .t{height:32px}
+.prow .t::before{content:"";position:absolute;left:0;right:0;top:15px;height:2px;background:var(--border)}
+.prow .t::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--text-2)}
+.prow .pbar{position:absolute;top:10px;height:12px;border-radius:3px}
+.prow.you .pbar{top:8px;height:16px}
+.pbar.pos{background:var(--pos)}.pbar.neg{background:var(--neg)}
+.pbar.clip::before{content:"";position:absolute;left:-9px;top:50%;transform:translateY(-50%);border-style:solid;border-width:8px 9px 8px 0;border-color:transparent var(--neg) transparent transparent}
+.prow .num{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.prow.you{font-weight:var(--w-bold)}
+.prow .best{display:inline-block;margin-left:var(--s1);padding:0 6px;border-radius:var(--radius);font-size:12px;background:color-mix(in srgb,var(--pos) 12%,var(--surface));color:var(--pos);font-weight:var(--w-bold)}
+.prow .orig{font-size:12px;color:var(--text-2);font-weight:var(--w-normal)}
+.pbreak{margin:2px 0 var(--s1) 0;padding-left:calc(7.5em + var(--s1));font-size:12px;color:var(--text-2);font-weight:var(--w-normal)}
 blockquote{margin:var(--s2) 0 0;padding:var(--s2);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
 blockquote .by{font-size:var(--fs-sm);color:var(--text-2);margin-bottom:var(--s1)}
 blockquote .body{white-space:pre-wrap;overflow-wrap:anywhere}
 details{margin-top:var(--s2)}
-summary{cursor:pointer;font-weight:var(--w-bold);min-height:44px;display:flex;align-items:center}
-summary::before{content:"\25B8";margin-right:var(--s1);color:var(--text-2)}
-details[open]>summary::before{content:"\25BE"}
+summary{cursor:pointer;font-weight:var(--w-bold);min-height:44px;display:flex;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+/* chevron that turns down when open */
+summary::before{content:"";flex:none;width:7px;height:7px;margin:0 12px 0 4px;border:solid var(--text-2);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+details[open]>summary::before{transform:rotate(45deg)}
+.who-tag{display:inline-block;margin-right:6px;padding:0 8px;border-radius:var(--radius);font-size:12px;font-weight:var(--w-bold);letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);background:var(--subtle);border:1px solid var(--border)}
+.who-tag.reg{color:var(--violet);background:color-mix(in srgb,var(--violet) 8%,var(--surface));border-color:color-mix(in srgb,var(--violet) 30%,var(--surface))}
 
 /* scoreboard and report */
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
@@ -323,10 +338,6 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
         <button class="btn ghost" type="button" id="boardBtn" hidden>Your results</button>
         <button class="btn ghost" type="button" id="reportBtn" hidden>Screening report</button>
       </div>
-      <div id="savedWrap" hidden>
-        <h3 class="mt3">Your saved cases</h3>
-        <div class="scroll"><table><thead><tr><th>Case</th><th>Mode</th><th>Decision</th><th class="num">Delivered</th><th class="num">Follow-on</th></tr></thead><tbody id="savedRows"></tbody></table></div>
-      </div>
     </div>
   </div>
 </div></section>
@@ -409,13 +420,13 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
       <div>
         <h3>Your score on this case</h3>
         <p class="muted small mt1" id="rvScoreNote"></p>
-        <div class="bars" id="rvBars"></div>
+        <div class="pts" id="rvBars"></div>
         <p class="small mt2 muted" id="rvClaudeNote"></p>
       </div>
       <div>
-        <h3>Why the regrantors decided as they did</h3>
+        <h3 id="rvCommentsHead">Why the regrantors decided as they did</h3>
         <div id="rvReasoning"></div>
-        <details id="rvCommunityWrap"><summary>Comments from others on Manifund</summary><div id="rvCommunity"></div></details>
+        <details id="rvMore"><summary id="rvMoreLabel">Comments from others on Manifund</summary><div id="rvMoreList"></div></details>
       </div>
     </div>
     <div class="mt4 actions"><button class="btn" type="button" id="nextBtn">Next case</button></div>
@@ -436,6 +447,7 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
   <p class="kicker" id="resKicker">Your results</p>
   <h2 id="resTitle">Your results</h2>
   <p class="lead" id="resLead"></p>
+  <div class="actions mt2" id="resActions"><button class="btn" type="button" id="resHome">Back to start</button><button class="btn ghost" type="button" id="resReset" hidden>Reset practice</button><button class="btn ghost" type="button" id="resReport" hidden>Back to the Screening report</button></div>
 
   <h3 class="mt4">Screening results (your score)</h3>
   <div class="tiles" id="resTiles"></div>
@@ -444,6 +456,35 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
     <h4>Practice results (not scored)</h4>
     <div class="row"><div id="resPracticeGauge"></div><p class="small mb0" id="resPractice"></p></div>
   </div>
+
+  <div class="charts mt4">
+    <div class="panel">
+      <h3>Your calls against what happened</h3>
+      <p class="small muted mt1" id="x2Caption"></p>
+      <div class="x2" id="resX2"></div>
+      <p class="small muted mt1 mb0" id="x2Note"></p>
+    </div>
+    <div class="panel">
+      <h3>Calibration</h3>
+      <p class="small muted mt1" id="calCaption"></p>
+      <svg id="calSvg" role="img" aria-label="Calibration chart: your stated chance a project delivers against the share that delivered"></svg>
+      <p class="small muted mt1 mb0" id="calNote"></p>
+    </div>
+  </div>
+
+  <details class="mt3" id="compareWrap">
+    <summary>Compared with Claude and simple baselines (Practice)</summary>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="bdRows"></tbody></table></div>
+    <p class="small muted mt1">Points on your Practice cases, averaged across cases: +100 is perfect and 0 is answering 50% on everything. Brier scores (lower is better) are shown small for reference. Outcomes are automatic checks unless verified by hand.</p>
+    <p class="small muted mt1">Base rate always predicts how often each outcome happened across cases. Beating it shows skill beyond guessing the common outcome.</p>
+    <details id="bdMoreWrap"><summary>More baselines</summary>
+      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="bdMore"></tbody></table></div>
+      <p class="small muted mt1 mb0">Word count gives longer proposals higher probabilities. It shows how much length alone predicts.</p>
+    </details>
+    <h4 class="mt3">Your profile</h4>
+    <div class="labels" id="bdLabels"></div>
+    <p class="mt1 mb0" id="bdProfileNote"></p>
+  </details>
 
   <h3 class="mt4">Case by case</h3>
   <div class="toolbar">
@@ -474,44 +515,22 @@ dialog::backdrop{background:rgba(28,28,26,.35)}
     </table>
   </div>
   <p class="small muted mt1" id="resTableNote">Select a row to see what happened and every evidence link.</p>
-
-  <div class="charts mt4">
-    <div class="panel">
-      <h3>Your calls against what happened</h3>
-      <p class="small muted mt1" id="x2Caption"></p>
-      <div class="x2" id="resX2"></div>
-      <p class="small muted mt1 mb0" id="x2Note"></p>
-    </div>
-    <div class="panel">
-      <h3>Calibration</h3>
-      <p class="small muted mt1" id="calCaption"></p>
-      <svg id="calSvg" role="img" aria-label="Calibration chart: your stated chance a project delivers against the share that delivered"></svg>
-      <p class="small muted mt1 mb0" id="calNote"></p>
-    </div>
-  </div>
-
-  <details class="mt3" id="compareWrap">
-    <summary>Your forecasts compared with Claude and simple baselines (Practice)</summary>
-    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="bdRows"></tbody></table></div>
-    <p class="small muted mt1">Brier scores on your Practice cases, lower is better. Skill compares each with the base rate on the same cases: above 0 beats knowing only how often things happen. Outcomes are automatic checks unless verified by hand.</p>
-    <h4 class="mt3">Your profile</h4>
-    <div class="labels" id="bdLabels"></div>
-    <p class="mt1 mb0" id="bdProfileNote"></p>
-  </details>
-
-  <div class="actions mt4" id="resActions"><button class="btn" type="button" id="resHome">Back to start</button><button class="btn ghost" type="button" id="resReset" hidden>Reset practice</button><button class="btn ghost" type="button" id="resReport" hidden>Back to the Screening report</button></div>
 </div></section>
 
 <section id="report" class="band" hidden><div class="wrap">
   <p class="kicker muted">For the funder</p>
   <h2>Screening report</h2>
   <p class="lead" id="rpNote">Loading...</p>
-  <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Brier</th><th class="num">Skill</th><th class="num">Same call as regrantors</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Points</th><th class="num">Base rate</th><th class="num">Same call as regrantors</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
   <div id="rpDetail" hidden class="mt4">
     <h3 id="rpName">Candidate</h3>
-    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpCases"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Points</th></tr></thead><tbody id="rpCases"></tbody></table></div>
     <h3 class="mt3">On the same cases</h3>
-    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
+    <p class="small muted mt1">Points averaged across these cases: +100 is perfect, 0 is answering 50%. Base rate always predicts how often each outcome happened across cases. Beating it shows skill beyond guessing the common outcome.</p>
+    <details><summary>More baselines</summary>
+      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Points</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpMore"></tbody></table></div>
+    </details>
     <div class="actions"><button class="btn" type="button" id="rpOpen">Open full results</button><button class="btn ghost" type="button" id="rpCopy">Copy report as text</button></div>
     <p class="status" id="rpCopyNote" role="status"></p>
   </div>
@@ -677,16 +696,6 @@ function renderStart() {
   $('boardBtn').hidden = !CASES.some(c => isDone(state.forecasts[c.id]));
   $('resetStartWrap').hidden = !CASES.some(c => !c.holdout && state.forecasts[c.id]);
   $('reportBtn').hidden = !editor;
-  const rows = CASES.filter(c => state.forecasts[c.id]);
-  $('savedWrap').hidden = !rows.length;
-  const tb = $('savedRows'); tb.replaceChildren();
-  for (const c of rows) {
-    const f = state.forecasts[c.id], tr = document.createElement('tr');
-    const fin = f.revised ? f.revised_p : f.p;
-    [c.id.replace('case-', '#'), c.holdout ? 'Screening' : 'Practice', f.fund ? 'Fund' : "Don't fund", pct(fin.delivered), pct(fin.follow_on)]
-      .forEach((v, i) => tr.append(el('td', v, i > 2 ? 'num' : '')));
-    tb.append(tr);
-  }
 }
 
 function header(list, i) {
@@ -829,6 +838,34 @@ function outcomeCard(key, id) {
   });
 }
 
+/* one bar: right of the dashed line is better than answering 50%, left is worse; below -100 is clipped with an arrow */
+const P = Scoring.skillPoints;
+const fmtPts = n => n === null || n === undefined ? 'Not scored' : n > 0 ? '+' + n : n < 0 ? '\u2212' + Math.abs(n) : '0';
+function pointsRow(x, best, orig) {
+  const row = el('div', null, 'prow' + (x.you ? ' you' : '')), name = el('span');
+  name.append(x.name + (x.star ? '*' : ''));
+  if (best) name.append(el('span', 'Best', 'best'));
+  const t = el('div', null, 't');
+  if (x.pts !== null) {
+    const v = Math.max(-100, Math.min(100, x.pts)), clip = x.pts < -100;
+    const bar = el('span', null, 'pbar ' + (x.pts >= 0 ? 'pos' : 'neg') + (clip ? ' clip' : ''));
+    bar.style.left = (v >= 0 ? 50 : 50 + v / 2) + '%'; bar.style.width = Math.abs(v) / 2 + '%';
+    const num = el('span', fmtPts(x.pts), 'num');
+    if (v >= 0) num.style.left = `calc(${50 + v / 2}% + 6px)`; else num.style.right = `calc(${50 - v / 2}% + ${clip ? 14 : 6}px)`;
+    t.append(bar, num);
+  } else { const num = el('span', 'Not scored', 'num'); num.style.left = 'calc(50% + 6px)'; t.append(num); }
+  row.append(name, t, orig === null || orig === undefined ? el('span') : el('span', `(original: ${fmtPts(orig)})`, 'orig'));
+  return row;
+}
+
+function commentBlock(x) {
+  const q = el('blockquote'), by = el('div', null, 'by');
+  by.append(el('span', x.reg ? 'Regrantor' : 'Community', 'who-tag' + (x.reg ? ' reg' : '')),
+            x.reg ? `${x.author} · ${x.kind === 'grant rationale' ? 'grant rationale' : 'comment'} · ${fmtDate(x.date)}` : `${x.author} · ${fmtDate(x.date)}`);
+  q.append(by, el('div', clean(x.text), 'body'));
+  return q;
+}
+
 function reveal() {
   const c = cur, r = c.reveal, f = state.forecasts[c.id], d = r.decision;
   $('rvKicker').textContent = state.player.namesHidden ? 'The reveal: this was' : 'The reveal';
@@ -848,45 +885,43 @@ function reveal() {
   for (const n of [vd, ...document.querySelectorAll('#revealView .gauge-card')]) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
   outcomeCard('delivered', 'rvDelivered'); outcomeCard('follow_on', 'rvFollow');
 
-  const b = r.baselines, rows = [];
-  rows.push({name: f.revised ? 'You, revised' : 'You', p: f.revised ? f.revised_p : f.p, you: true});
-  if (f.revised) rows.push({name: 'You, before sparring', p: f.p});
-  if (b.claude) rows.push({name: b.claude.recognized ? 'Claude*' : 'Claude', p: b.claude});
-  rows.push({name: 'Regrantors', p: b.regrantors}, {name: 'Base rate', p: b.base_rate}, {name: 'Word count', p: b.word_count});
-  const scored = rows.map(x => ({...x, s: brier(x.p, r.outcomes)}));
+  /* this case in points (You, Claude, Regrantors); the Brier score stays underneath and in storage */
+  const b = r.baselines, fin = finalP(f), rows = [{name: 'You', p: fin, you: true}];
+  if (b.claude) rows.push({name: 'Claude', star: b.claude.recognized, p: b.claude});
+  rows.push({name: 'Regrantors', p: b.regrantors});
+  const scored = rows.map(x => ({...x, pts: P(brier(x.p, r.outcomes))}));
   const bars = $('rvBars'); bars.replaceChildren();
-  if (scored[0].s === null) {
+  bars.classList.toggle('has-orig', !!f.revised);
+  if (scored[0].pts === null) {
     $('rvScoreNote').textContent = 'Neither outcome is resolved yet for this case, so it is not scored.';
   } else {
-    $('rvScoreNote').textContent = 'Longer bars are better: each bar is 1 minus the Brier score, and the dashed line is always answering 50%. Numbers are Brier scores, where lower is better.';
-    const best = Math.min(...scored.map(x => x.s));
-    for (const x of scored) {
-      const row = el('div', null, 'brow' + (x.you ? ' you' : ''));
-      const t = el('div', null, 't'), sp = el('span'); sp.style.width = Math.max(0, Math.min(100, (1 - x.s) * 100)) + '%'; t.append(sp, el('i'));
-      const name = el('span', x.name); if (x.s === best) name.append(el('span', 'Best', 'best'));
-      row.append(name, t, el('span', x.s.toFixed(2), 'n'));
-      bars.append(row);
-    }
+    $('rvScoreNote').textContent = 'Points measure how close your probabilities were to what happened. +100 is perfect, 0 is the same as answering 50% on both questions, and below 0 is worse than 50%. One case is mostly luck; your total across cases on the Results page is what counts.';
+    const axis = el('div', null, 'paxis'), at = el('div', null, 't');
+    at.append(el('span', '\u2212100', 'lo'), el('span', 'Answering 50%', 'mid'), el('span', '+100', 'hi'));
+    axis.append(el('span'), at, el('span')); axis.setAttribute('aria-hidden', 'true');
+    bars.append(axis);
+    const best = Math.max(...scored.filter(x => x.pts !== null).map(x => x.pts));
+    for (const x of scored) bars.append(pointsRow(x, x.pts === best, x.you && f.revised ? P(brier(f.p, r.outcomes)) : null));
+    const per = QS.map(q => {
+      const o = r.outcomes[q].value, lab = q === 'delivered' ? 'Delivered' : 'Follow-on';
+      return o === null ? `${lab}: you said ${pct(fin[q])}, not known yet → not scored`
+        : `${lab}: you said ${pct(fin[q])}, it ${o ? 'happened' : 'didn\'t'} → ${fmtPts(P((fin[q] - (o ? 1 : 0)) ** 2))}`;
+    });
+    bars.insertBefore(el('p', per.join(' · '), 'pbreak'), bars.children[2]);
   }
   $('rvClaudeNote').textContent = [
     b.claude && b.claude.recognized ? '* Claude recognised this project, so its score here may benefit from hindsight.' : '',
-    'Regrantors: 70% on both questions if they funded it, 30% if not. Base rate: how often each outcome happened across practice cases. Word count: longer proposals get higher probabilities.'
+    'Regrantors: 70% on both questions if they funded it, 30% if not.'
   ].filter(Boolean).join(' ');
 
-  const rs = $('rvReasoning'); rs.replaceChildren();
-  if (!r.reasoning.length) rs.append(el('p', 'No regrantor wrote reasoning on Manifund.', 'muted'));
-  for (const x of r.reasoning) {
-    const q = el('blockquote');
-    q.append(el('div', `${x.author} · ${x.kind === 'grant rationale' ? 'grant rationale' : 'comment'} · ${fmtDate(x.date)}`, 'by'), el('div', clean(x.text), 'body'));
-    rs.append(q);
-  }
-  $('rvCommunityWrap').hidden = !r.community.length;
-  const cm = $('rvCommunity'); cm.replaceChildren();
-  for (const x of r.community) {
-    const q = el('blockquote');
-    q.append(el('div', `${x.author} · ${fmtDate(x.date)}`, 'by'), el('div', clean(x.text), 'body'));
-    cm.append(q);
-  }
+  /* one comment in full (the first regrantor comment, else the first community one); the rest in a closed dropdown */
+  const all = [...r.reasoning.map(x => ({...x, reg: true})), ...r.community.map(x => ({...x, reg: false}))];
+  const [first, ...rest] = all;
+  $('rvCommentsHead').textContent = first && !first.reg ? 'What others said on Manifund' : 'Why the regrantors decided as they did';
+  $('rvReasoning').replaceChildren(first ? commentBlock(first) : el('p', 'No comments on Manifund for this project.', 'muted'));
+  $('rvMore').open = false; $('rvMore').hidden = !rest.length;
+  $('rvMoreLabel').textContent = `Comments from others on Manifund (${rest.length})`;
+  $('rvMoreList').replaceChildren(...rest.map(commentBlock));
   showPlay('reveal');
 }
 
@@ -911,16 +946,19 @@ function evalRows(list, getOutcomes, getBase) {
     if (unseen.length && unseen.length < withClaude.length) rows.push(rowOf(`Claude, unrecognised only (${unseen.length})`, unseen, x => getBase(x).claude));
   }
   rows.push(rowOf('Regrantors', list, x => getBase(x).regrantors), rowOf('Base rate', list, x => getBase(x).base_rate),
-            rowOf('Word count', list, x => getBase(x).word_count));
+            Object.assign(rowOf('Word count', list, x => getBase(x).word_count), {extra: true}));
   const base = S.brier(list.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
   return {base, rows};
 }
-function fillCompare(tbody, rows) {
-  tbody.replaceChildren();
+/* points are the headline; the Brier score is kept small beside them. Extra baselines (word count) go in moreBody. */
+function fillCompare(tbody, rows, moreBody) {
+  tbody.replaceChildren(); if (moreBody) moreBody.replaceChildren();
   for (const r of rows) {
+    if (r.extra && !moreBody) continue;
     const tr = el('tr', null, r.you ? 'you' : '');
-    tr.append(el('td', r.name), el('td', f2(r.b.per.delivered.brier), 'num'), el('td', f2(r.b.per.follow_on.brier), 'num'), el('td', f2(r.b.overall), 'num'), el('td', f2(r.skill), 'num'));
-    tbody.append(tr);
+    tr.append(el('td', r.name), el('td', fmtPts(P(r.b.overall)), 'num'), el('td', fmtPts(P(r.b.per.delivered.brier)), 'num'),
+              el('td', fmtPts(P(r.b.per.follow_on.brier)), 'num'), el('td', f2(r.b.overall), 'num small muted'));
+    (r.extra ? moreBody : tbody).append(tr);
   }
 }
 
@@ -1014,9 +1052,10 @@ function summarise(rows) {
           unclear: known.filter(r => r.delivered === null).length,
           minutes: mins.length ? mins.reduce((a, b) => a + b, 0) : null, timed: mins.length};
 }
+const scoreNote = sm => 'Averaged across cases: +100 is perfect, 0 is answering 50%.' + (sm.baseBrier !== null ? ` Base rate: ${fmtPts(P(sm.baseBrier))}.` : '') + (sm.brier !== null ? ` Brier ${f2(sm.brier)}.` : '');
 function tile(k, v, note) { const d = el('div', null, 'tile'); d.append(el('div', k, 'k'), el('div', v, 'v')); if (note) d.append(el('p', note)); return d; }
 
-/* Brier score as a cockpit gauge: 0.5 at the left, 0 (perfect) at the right. Zones: worse than always
+/* score as a cockpit gauge, drawn from the Brier score: 0.5 (-100 points) at the left, 0 (+100, perfect) at the right. Zones: worse than always
    saying 50% (above 0.25), between the base rate and 50/50 ("baseline"), better than the base rate ("skilled"). */
 function gauge(value, baseBrier, small) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
@@ -1026,7 +1065,7 @@ function gauge(value, baseBrier, small) {
   const arc = (a, b, color) => { const [x1, y1] = pt(a, R), [x2, y2] = pt(b, R); return mk('path', {d: `M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}`, stroke: color, 'stroke-width': 16, fill: 'none'}); };
   const base = Math.min(0.25, baseBrier === null || baseBrier === undefined ? 0.2 : baseBrier);
   svg.setAttribute('viewBox', '0 0 200 112'); svg.setAttribute('class', 'gauge');
-  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Brier score ${value === null ? 'not available' : value.toFixed(2)}; lower is better`);
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Score ${value === null ? 'not available' : fmtPts(P(value)) + ' points'}; higher is better, 0 is answering 50%`);
   svg.append(arc(0.5, 0.25, 'var(--neg)'), arc(0.25, base, 'var(--unc)'), arc(base, 0, 'var(--pos)'));
   for (const v of [0.5, 0.25, base, 0]) { const [x1, y1] = pt(v, R - 10), [x2, y2] = pt(v, R + 10); svg.append(mk('line', {x1, y1, x2, y2, stroke: 'var(--surface)', 'stroke-width': 2})); }
   if (value !== null && value !== undefined) {
@@ -1036,7 +1075,7 @@ function gauge(value, baseBrier, small) {
   const wrap = el('div'); wrap.append(svg);
   if (!small) {
     const lg = el('div', null, 'gauge-legend');
-    for (const [k, t] of [['var(--neg)', 'Worse than 50/50'], ['var(--unc)', 'Baseline'], ['var(--pos)', 'Skilled']]) {
+    for (const [k, t] of [['var(--neg)', 'Worse than 50%'], ['var(--unc)', 'Baseline'], ['var(--pos)', 'Skilled']]) {
       if (t === 'Baseline' && base >= 0.25) continue;  /* the base rate is no better than 50/50 here, so there is no baseline zone */
       const sp = el('span', t); sp.style.setProperty('--k', k); lg.append(sp);
     }
@@ -1072,7 +1111,7 @@ function renderResults(opts = {}) {
       tile('Agreement with the funder', `${sc.agree} of ${sc.known}`, 'matched the regrantors’ decision'),
       tile('Hit rate', sc.fundedN ? `${sc.fundedHit} of ${sc.fundedN}` : 'Not available',
            `of projects you would fund delivered. Didn\u2019t fund: ${sc.passedHit} of ${sc.passedN} delivered anyway.`),
-      (() => { const t = tile('Calibration (Brier score)', sc.brier === null ? 'Not available' : f2(sc.brier), 'Lower is better; 0.25 is a coin flip.'); t.append(gauge(sc.brier, sc.baseBrier)); return t; })(),
+      (() => { const t = tile('Score (points)', sc.brier === null ? 'Not available' : fmtPts(P(sc.brier)), scoreNote(sc)); t.append(gauge(sc.brier, sc.baseBrier)); return t; })(),
       tile('Time taken', fmtMin(sc.minutes), `${scr.length} of ${nScr} cases completed` + (sc.timed < scr.length ? `; timed on ${sc.timed}.` : '.')));
     $('resScreenNote').textContent = sc.unclear ? `${sc.unclear} case${sc.unclear === 1 ? '' : 's'} with delivery unclear ${sc.unclear === 1 ? 'is' : 'are'} left out of the hit rate.` : '';
   }
@@ -1085,7 +1124,7 @@ function renderResults(opts = {}) {
     `${pra.length} of ${nPra} cases`,
     pc.known ? `same call as the funder on ${pc.agree} of ${pc.known}` : '',
     pc.fundedN ? `${pc.fundedHit} of ${pc.fundedN} you would fund delivered` : '',
-    pc.brier !== null ? `Brier ${f2(pc.brier)}` : '',
+    pc.brier !== null ? `score ${fmtPts(P(pc.brier))} points` + (pc.baseBrier !== null ? ` (base rate ${fmtPts(P(pc.baseBrier))})` : '') : '',
     pc.minutes !== null ? fmtMin(pc.minutes) : ''
   ].filter(Boolean).join(' · ') + '.';
 
@@ -1110,7 +1149,7 @@ function renderResults(opts = {}) {
   $('compareWrap').hidden = !list.length;
   if (list.length) {
     const {base, rows: cmp} = evalRows(list, x => x.c.reveal.outcomes, x => x.c.reveal.baselines);
-    fillCompare($('bdRows'), cmp);
+    fillCompare($('bdRows'), cmp, $('bdMore'));
     const pr = S.profile(cmp[0].items, list.map(x => ({fund: x.f.fund, good: x.c.reveal.outcomes.delivered.value})), base);
     const lab = $('bdLabels'); lab.replaceChildren();
     if (list.length < 10) $('bdProfileNote').textContent = `Your profile appears after 10 Practice cases (${list.length} so far).`;
@@ -1210,14 +1249,15 @@ function resultsCsv() {
   const q = v => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const word = (v, hidden) => hidden ? 'not shown' : ({yes: 'yes', no: 'no', unclear: 'unclear', na: 'not available'})[yesNo(v)];
   const head = ['case_id', 'type', 'title', 'manifund_url', 'your_call', 'your_p_delivered', 'your_p_follow_on', 'funder_decision', 'amount_usd',
-                'delivered', 'follow_on', 'verdict', 'delivery_evidence', 'follow_on_evidence', 'minutes'];
+                'delivered', 'follow_on', 'verdict', 'delivery_evidence', 'follow_on_evidence', 'minutes', 'brier', 'points'];
   const lines = [head.join(',')];
   for (const r of visibleRows()) {
+    const bs = r.out ? S.brier([{p: r.p, outcomes: r.out}]).overall : null;  /* this case's Brier, as stored scoring computes it */
     lines.push([r.id, r.type, r.hidden ? r.titleShown : r.title, r.url || '', r.fund ? 'fund' : "don't fund", r.p.delivered, r.p.follow_on,
       r.funded === undefined ? 'not shown' : r.funded ? 'funded' : 'not funded', r.funded && r.amount ? r.amount : (r.funded ? 'not available' : ''),
       word(r.delivered, r.hidden), word(r.follow, r.hidden), r.verdict,
       r.out ? okUrls(r.out.delivered.evidence).join(' ') : '', r.out ? okUrls(r.out.follow_on.evidence).join(' ') : '',
-      r.minutes === null ? '' : Math.round(r.minutes)].map(q).join(','));
+      r.minutes === null ? '' : Math.round(r.minutes), bs === null ? '' : +bs.toFixed(4), bs === null ? '' : P(bs)].map(q).join(','));
   }
   return lines.join('\n') + '\n';
 }
@@ -1237,9 +1277,9 @@ function renderTransition() {
   let best = null;
   for (const r of rows) { if (!r.out) continue; const b = S.brier([{p: r.p, outcomes: r.out}]).overall; if (b !== null && (!best || b < best.b)) best = {r, b}; }
   const t = $('trTrio'); t.replaceChildren(
-    tile('Your Brier score', pc.brier === null ? 'Not available' : f2(pc.brier), 'Lower is better; 0.25 is a coin flip.'),
+    tile('Your score (points)', pc.brier === null ? 'Not available' : fmtPts(P(pc.brier)), '+100 is perfect; 0 is answering 50%.'),
     tile('Same call as the regrantors', pc.known ? `${pc.agree} of ${pc.known}` : 'Not available', 'Practice cases'),
-    tile('Your best case', best ? best.r.title : 'Not available', best ? `Brier ${f2(best.b)}` : ''));
+    tile('Your best case', best ? best.r.title : 'Not available', best ? `${fmtPts(P(best.b))} points` : ''));
   show('transition');
 }
 function finish() {
@@ -1278,7 +1318,8 @@ async function renderReport() {
       cd.rows = rows; cd.dec = dec; cd.pr = pr;
       const tr = el('tr'), td = el('td'), b = el('button', cd.name, 'pick'); b.type = 'button';
       b.addEventListener('click', () => reportDetail(i)); td.append(b);
-      tr.append(td, el('td', String(cd.list.length), 'num'), el('td', f2(you.b.overall), 'num'), el('td', f2(you.skill), 'num'),
+      const tdPts = el('td', fmtPts(P(you.b.overall)) + ' ', 'num'); tdPts.append(el('span', 'Brier ' + f2(you.b.overall), 'small muted'));
+      tr.append(td, el('td', String(cd.list.length), 'num'), tdPts, el('td', fmtPts(P(base)), 'num'),
                 el('td', pctOrDash(dec.agreeRate), 'num'), el('td', pr ? (pr.labels.join(', ') || 'No warning signs') : 'After 10 cases'));
       tb.append(tr);
     });
@@ -1289,14 +1330,14 @@ async function renderReport() {
 
 function reportText(cd) {
   const you = cd.rows[0];
-  const lines = [`Screening report: ${cd.name}`, `${cd.list.length} cases. Brier ${f2(you.b.overall)} (lower is better; 0.25 = always 50%). Skill vs base rate ${f2(you.skill)}. Same call as regrantors on ${pctOrDash(cd.dec.agreeRate)}.`];
+  const lines = [`Screening report: ${cd.name}`, `${cd.list.length} cases. Score ${fmtPts(P(you.b.overall))} points (+100 perfect, 0 = always 50%; Brier ${f2(you.b.overall)}). Same call as regrantors on ${pctOrDash(cd.dec.agreeRate)}.`];
   if (cd.pr) lines.push('Profile: ' + (cd.pr.labels.join(', ') || 'no warning signs'));
-  lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | Brier');
+  lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | points');
   for (const x of cd.list) {
     const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? 'unresolved' : v ? 'yes' : 'no';
-    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : "don't fund"} | ${x.a.funded ? 'funded' : 'not funded'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${f2(S.brier([{p, outcomes: o}]).overall)}`);
+    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : "don't fund"} | ${x.a.funded ? 'funded' : 'not funded'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${fmtPts(P(S.brier([{p, outcomes: o}]).overall))}`);
   }
-  lines.push('', 'Same cases: ' + cd.rows.map(r => `${r.name} ${f2(r.b.overall)}`).join('; '));
+  lines.push('', 'Same cases, points: ' + cd.rows.map(r => `${r.name} ${fmtPts(P(r.b.overall))}`).join('; '));
   lines.push('Outcomes are automatic proxies unless marked verified in the case file.');
   return lines.join('\n');
 }
@@ -1310,10 +1351,10 @@ function reportDetail(i) {
     const tr = el('tr');
     tr.append(el('td', x.a.title), el('td', x.f.fund ? 'Fund' : "Don't fund"), el('td', x.a.funded ? 'Funded' : 'Not funded'),
               el('td', `${pct(p.delivered)} → ${yn(o.delivered.value)}`, 'num'), el('td', `${pct(p.follow_on)} → ${yn(o.follow_on.value)}`, 'num'),
-              el('td', f2(S.brier([{p, outcomes: o}]).overall), 'num'));
+              el('td', fmtPts(P(S.brier([{p, outcomes: o}]).overall)), 'num'));
     tb.append(tr);
   }
-  fillCompare($('rpCompare'), cd.rows);
+  fillCompare($('rpCompare'), cd.rows, $('rpMore'));
   $('rpDetail').hidden = false;
   $('rpOpen').onclick = () => renderResults({forecasts: cd.forecasts, answers: rpAnswers, name: cd.name, forOther: true});
   $('rpCopy').onclick = async () => {

@@ -176,6 +176,10 @@ test('results filters, sorting, row details and CSV', async () => {
   const lines = csv.trim().split('\n');
   check(lines.length === 21, 'csv lines ' + lines.length);
   check(lines[0].startsWith('case_id,type,title,manifund_url,your_call'), 'csv header ' + lines[0]);
+  check(lines[0].endsWith(',minutes,brier,points'), 'csv has no Brier and points columns: ' + lines[0]);
+  const cols = lines[0].split(','), bi = cols.indexOf('brier');
+  const rec = lines.slice(1).map(l => l.match(/(-?[\d.]*),(-?\d*)$/)).filter(m => m && m[1] !== '');
+  check(rec.length > 0 && rec.every(m => +m[2] === Math.round(100 * (1 - +m[1] / 0.25))), 'points do not match Brier in the CSV');
 });
 test('narrow screen: only the table scrolls sideways', async () => {
   await until(() => vis('results'), 'results screen');
@@ -204,7 +208,8 @@ test('an editor sees Screening scores, Practice kept separate', async () => {
   await until(() => /Agreement/.test($('resTiles').textContent), 'screening tiles');
   const t = $('resTiles').textContent;
   check(/of 10matched/.test(t.replace(/\s+/g, '')) || /of 10/.test(t), 'agreement tile: ' + t);
-  check(/coin flip/.test(t) && /Hit rate/.test(t) && /Time taken/.test(t), 'tiles: ' + t);
+  check(/Score \(points\)/.test(t) && /answering 50%/.test(t) && /Hit rate/.test(t) && /Time taken/.test(t), 'tiles: ' + t);
+  check(/Brier 0\.\d\d/.test(t), 'Brier no longer shown as the secondary number: ' + t);
   check(/amount not available/.test($('resRows').textContent), 'amount should be Not available for Screening');
   check(/No Practice cases finished/.test($('resPractice').textContent), 'practice line mixes in');
   check(!errors.length, errors.join(' | '));
@@ -369,6 +374,181 @@ test('screening hides the Reveal stage; gauges and practice summary', async () =
   check($('resPracticeGauge').querySelector('svg.gauge'), 'practice gauge');
 });
 
+test('start screen: no saved-cases list; Your results and Reset practice still appear', async () => {
+  await load();
+  check(!/Your saved cases/.test(D.body.textContent) && !$('savedWrap'), 'saved cases list still on the page');
+  check(!vis('boardBtn') && !vis('resetStart'), 'results or reset shown before any answers');
+  await startAs('practice'); await playOne(true, 60, 40);
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  check(vis('boardBtn') && $('boardBtn').textContent === 'Your results', 'Your results missing after a finished case');
+  check(vis('resetStart'), 'Reset practice missing after a Practice answer');
+  check(!/Your saved cases/.test(D.body.textContent), 'saved cases list came back');
+  // the answers are still stored
+  check(Object.keys(stored().forecasts).length === 1, 'saved answer lost');
+  $('boardBtn').click(); await until(() => vis('results') && rowsShown().length === 1, 'results with the saved case');
+  check(!errors.length, errors.join(' | '));
+});
+
+/* results read from summary to detail, with the buttons at the top */
+function checkResultsOrder(where) {
+  const seq = [$('resActions'), $('resTiles'), $('resPracticeWrap'), D.querySelector('#results .charts'), $('compareWrap'),
+               D.querySelector('#results .filters'), $('csvBtn'), $('resTable')];
+  check(seq.every(Boolean), where + ': a part is missing');
+  for (let i = 1; i < seq.length; i++) check(seq[i - 1].compareDocumentPosition(seq[i]) & 4, `${where}: part ${i} is out of order`);
+  check(!$('compareWrap').open, where + ': comparison not collapsed');
+  const last = [...$('results').querySelector('.wrap').children].filter(n => !n.hidden && n.getClientRects().length).pop();
+  check(last === $('resTableNote'), where + ': the case table is not last (' + (last && (last.id || last.className)) + ')');
+  check(vis('resHome') && $('resHome').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top, where + ': Back to start is not at the top');
+}
+test('results page: summary first, case table last, buttons on top', async () => {
+  await loadAsEditor(); await startAs('practice'); await playAll('practice');
+  await until(() => vis('transition'), 'transition'); $('trResults').click(); await until(() => vis('results'), 'results');
+  checkResultsOrder('own results');
+  // the chevron turns down when the comparison opens (rotate 45deg: the matrix's second value is positive)
+  const turn = n => +W.getComputedStyle(n.querySelector('summary'), '::before').transform.split(',')[1];
+  check(turn($('compareWrap')) < 0, 'closed chevron not pointing right');
+  $('compareWrap').querySelector('summary').click(); await sleep(400);
+  check($('compareWrap').open && turn($('compareWrap')) > 0, 'open chevron not pointing down');
+  $('compareWrap').querySelector('summary').click();
+  check(vis('resReset') && $('resReset').getBoundingClientRect().top < $('resTiles').getBoundingClientRect().top, 'Reset practice is not at the top');
+  $('trScreening') && $('resHome').click(); await until(() => vis('start'), 'start');
+  $('modeScreening').click(); $('startBtn').click(); await until(() => vis('decisionForm'), 'screening'); await playAll('screening');
+  await until(() => vis('results'), 'results'); $('resHome').click(); await until(() => vis('start'), 'start');
+  $('reportBtn').click(); await until(() => D.querySelector('#rpRows .pick'), 'report rows');
+  D.querySelector('#rpRows .pick').click(); $('rpOpen').click();
+  await until(() => vis('results') && /Results for/.test($('resTitle').textContent), 'full results for a candidate');
+  checkResultsOrder('Open full results');
+  check(vis('resReport'), 'Back to the Screening report missing');
+  check(!errors.length, errors.join(' | '));
+});
+
+/* reveal: comments and points */
+/* play the current case up to its reveal; rev = [delivered, follow-on] to revise after sparring */
+async function toReveal(fund = true, pd = 70, pf = 30, rev = null) {
+  await until(() => vis('decisionForm'), 'decision form');
+  $(fund ? 'fundYes' : 'fundNo').click(); $(fund ? 'fundYes' : 'fundNo').dispatchEvent(new W.Event('input', {bubbles: true}));
+  setRange('pDelivered', pd); setRange('pFollow', pf);
+  $('saveBtn').click();
+  await until(() => vis('sparForm'), 'sparring form'); await until(() => $('sparWait').hidden, 'sparring to give up');
+  if (rev) { setRange('rDelivered', rev[0]); setRange('rFollow', rev[1]); }
+  $('sparBtn').click();
+  await until(() => vis('revealView'), 'reveal');
+}
+let CASEDATA = null;
+const caseData = async () => CASEDATA || (CASEDATA = await (await fetch('/app/cases.json')).json());
+test('reveal shows one comment; the rest sit in a closed dropdown', async () => {
+  const data = await caseData(), practice = data.filter(c => !c.holdout);
+  await load(); await startAs('practice');
+  // first case: a single regrantor comment and nothing else, so no dropdown
+  check(practice[0].reveal.reasoning.length + practice[0].reveal.community.length === 1, 'fixture changed: case 1 should have one comment');
+  await toReveal();
+  check(D.querySelectorAll('#rvReasoning blockquote').length === 1, 'shown comments ' + D.querySelectorAll('#rvReasoning blockquote').length);
+  check(!vis('rvMore'), 'dropdown shown with nothing in it');
+  $('nextBtn').click();
+  // second case: several regrantor comments and community comments
+  const c = practice[1], r = c.reveal, n = r.reasoning.length + r.community.length - 1;
+  check(r.reasoning.length > 1 && r.community.length > 0, 'fixture changed: case 2 should have both kinds');
+  await toReveal(false, 40, 40);
+  const shown = D.querySelectorAll('#rvReasoning blockquote');
+  check(shown.length === 1, 'shown comments ' + shown.length);
+  check(shown[0].querySelector('.by').textContent.includes(r.reasoning[0].author + ' · ' + (r.reasoning[0].kind === 'grant rationale' ? 'grant rationale' : 'comment')), 'first comment is not the first regrantor comment');
+  check(/Regrantor/.test(shown[0].querySelector('.who-tag').textContent), 'shown comment has no Regrantor label');
+  const more = $('rvMore');
+  check(vis('rvMore') && more.tagName === 'DETAILS' && !more.open, 'dropdown missing or open by default');
+  check($('rvMoreLabel').tagName === 'SUMMARY' && $('rvMoreLabel').textContent === `Comments from others on Manifund (${n})`, 'label: ' + $('rvMoreLabel').textContent);
+  const inside = [...more.querySelectorAll('blockquote')];
+  check(inside.length === n, 'hidden comments ' + inside.length + ' vs ' + n);
+  const tags = inside.map(q => q.querySelector('.who-tag').textContent);
+  check(tags.join() === [...Array(r.reasoning.length - 1).fill('Regrantor'), ...Array(r.community.length).fill('Community')].join(), 'labels or order: ' + tags);
+  check(inside[0].textContent.includes(r.reasoning[1].author) && inside[inside.length - 1].textContent.includes(r.community[r.community.length - 1].author), 'dropdown order');
+  check(!inside[0].getClientRects().length || !more.open, 'hidden comments visible while closed');
+  $('rvMoreLabel').click(); check(more.open, 'summary does not open it');
+  check(W.getComputedStyle($('rvMoreLabel'), '::before').transform !== 'none', 'no chevron');
+  $('rvMoreLabel').click(); check(!more.open, 'summary does not close it');
+  // the next reveal starts closed again
+  $('rvMoreLabel').click(); $('nextBtn').click(); await toReveal();
+  check(!$('rvMore').open, 'dropdown stays open on the next case');
+  check(!errors.length, errors.join(' | '));
+});
+
+const pts = b => Math.round(100 * (1 - b / 0.25));
+const caseBrier = (p, o) => { const qs = ['delivered', 'follow_on'].filter(q => o[q].value !== null); return qs.reduce((s, q) => s + (p[q] - (o[q].value ? 1 : 0)) ** 2, 0) / qs.length; };
+const signed = n => n > 0 ? '+' + n : n < 0 ? '\u2212' + Math.abs(n) : '0';
+test('reveal scores this case in points: You, Claude, Regrantors only', async () => {
+  const data = await caseData(), c = data.filter(x => !x.holdout)[0], r = c.reveal;
+  await load(); await startAs('practice'); await toReveal(true, 70, 50);
+  const rows = [...D.querySelectorAll('#rvBars .prow')];
+  const names = rows.map(x => x.firstElementChild.firstChild.textContent);
+  check(names.join() === ['You', r.baselines.claude ? (r.baselines.claude.recognized ? 'Claude*' : 'Claude') : null, 'Regrantors'].filter(Boolean).join(), 'rows: ' + names);
+  const panel = $('rvBars').parentElement.textContent;
+  check(!/Base rate|Word count/.test(panel), 'base rate or word count still on the reveal');
+  check(!/\b0\.\d\d\b/.test($('rvBars').textContent), 'a Brier number is still shown: ' + $('rvBars').textContent);
+  const want = [{delivered: .7, follow_on: .5}, r.baselines.claude, r.baselines.regrantors].filter(Boolean).map(p => pts(caseBrier(p, r.outcomes)));
+  const got = rows.map(x => x.querySelector('.num').textContent);
+  check(got.join() === want.map(signed).join(), `points ${got} vs ${want.map(signed)}`);
+  // Best is a separate badge on the highest row(s), with space after the name
+  const top = Math.max(...want);
+  rows.forEach((x, i) => { const bd = x.querySelector('.best'); check(!!bd === (want[i] === top), 'Best on the wrong row ' + i); if (bd) check(parseFloat(W.getComputedStyle(bd).marginLeft) >= 6, 'Best runs into the name'); });
+  // bars: right of the dashed line in the positive colour when above 0, left in the negative colour when below
+  rows.forEach((x, i) => { const bar = x.querySelector('.pbar'); if (!bar || want[i] === 0) return;
+    const pos = want[i] > 0, col = W.getComputedStyle(bar).backgroundColor;
+    check(bar.classList.contains(pos ? 'pos' : 'neg') && col === (pos ? 'rgb(59, 122, 87)' : 'rgb(168, 72, 62)'), 'bar colour row ' + i);
+    check(pos ? parseFloat(bar.style.left) === 50 : parseFloat(bar.style.left) + parseFloat(bar.style.width) === 50, 'bar not anchored at 0, row ' + i); });
+  check(/Answering 50%/.test(D.querySelector('#rvBars .paxis').textContent), 'zero line label');
+  rows.forEach((x, i) => { const bar = x.querySelector('.pbar'); if (bar) check(Math.abs(bar.getBoundingClientRect().width - x.querySelector('.t').getBoundingClientRect().width * Math.min(100, Math.abs(want[i])) / 200) < 2, 'bar width does not match its points, row ' + i); });
+  check(W.getComputedStyle(rows[0]).fontWeight === '600', 'You is not heavier');
+  // one-line breakdown under You
+  const o = r.outcomes, line = D.querySelector('#rvBars .pbreak').textContent;
+  const part = (lab, q, p) => o[q].value === null ? `${lab}: you said ${p}%, not known yet → not scored`
+    : `${lab}: you said ${p}%, it ${o[q].value ? 'happened' : "didn't"} → ${signed(pts((p / 100 - (o[q].value ? 1 : 0)) ** 2))}`;
+  check(line === part('Delivered', 'delivered', 70) + ' · ' + part('Follow-on', 'follow_on', 50), 'breakdown: ' + line);
+  check(rows[0].nextElementSibling.classList.contains('pbreak'), 'breakdown is not under You');
+  check($('rvScoreNote').textContent.startsWith('Points measure how close your probabilities were to what happened. +100 is perfect,'), 'caption');
+  check(/Regrantors: 70% on both questions if they funded it, 30% if not\./.test($('rvClaudeNote').textContent) && !/Base rate|Word count/.test($('rvClaudeNote').textContent), 'footnote');
+  if (r.baselines.claude && r.baselines.claude.recognized) check(/^\* Claude recognised this project/.test($('rvClaudeNote').textContent), 'asterisk note');
+  check(!errors.length, errors.join(' | '));
+});
+test('reveal: revised forecast shows the original; certain and wrong is clipped at -100', async () => {
+  const data = await caseData(), c = data.filter(x => !x.holdout)[0], o = c.reveal.outcomes;
+  await load(); await startAs('practice');
+  // start at 50/50 (0 points), then revise to the wrong extreme on every resolved question
+  const wrong = q => o[q].value === null ? 50 : o[q].value ? 0 : 100;
+  await toReveal(true, 50, 50, [wrong('delivered'), wrong('follow_on')]);
+  const you = D.querySelector('#rvBars .prow.you');
+  check(you.querySelector('.num').textContent === '\u2212300', 'revised points ' + you.querySelector('.num').textContent);
+  check(you.querySelector('.orig').textContent === '(original: 0)', 'original: ' + (you.querySelector('.orig') || {}).textContent);
+  const bar = you.querySelector('.pbar');
+  check(bar.classList.contains('clip') && parseFloat(bar.style.left) === 0 && parseFloat(bar.style.width) === 50, 'clipped bar');
+  check(W.getComputedStyle(bar, '::before').borderRightColor === 'rgb(168, 72, 62)', 'no arrow marker');
+  const t = you.querySelector('.t').getBoundingClientRect(), n = you.querySelector('.num').getBoundingClientRect();
+  check(n.right <= t.left + 1 && n.left >= you.getBoundingClientRect().left, 'number not beside the clipped end');
+  check(!D.querySelector('#rvBars .prow:not(.you) .orig:not(:empty)'), 'original shown on another row');
+});
+test('results and report show points; word count only under More baselines', async () => {
+  await loadAsEditor(); await startAs('practice'); await playAll('practice');
+  await until(() => vis('transition'), 'transition');
+  check(/Your score \(points\)/.test($('trTrio').textContent) && /points/.test($('trTrio').textContent), 'transition tiles: ' + $('trTrio').textContent);
+  $('trScreening').click(); await until(() => vis('decisionForm'), 'first screening case'); await playAll('screening');
+  await until(() => vis('results') && /Score \(points\)/.test($('resTiles').textContent), 'results');
+  check(/score [+\u22120-9]+ points/.test($('resPractice').textContent), 'practice line: ' + $('resPractice').textContent);
+  const main = [...$('bdRows').children].map(tr => tr.children[0].textContent);
+  check(main.includes('You') && main.includes('Regrantors') && main.includes('Base rate') && main.some(n => /^Claude/.test(n)), 'main rows: ' + main);
+  check(!main.includes('Word count'), 'word count in the main comparison');
+  check($('bdMore').closest('details') && !$('bdMore').closest('details').open && $('bdMore').textContent.includes('Word count'), 'word count not in More baselines');
+  check(/Base rate always predicts how often each outcome happened across cases\. Beating it shows skill beyond guessing the common outcome\./.test($('compareWrap').textContent), 'base rate caption');
+  const you = $('bdRows').children[0].children;
+  check(/^[+\u2212]?\d+$/.test(you[1].textContent) && /^0\.\d\d$/.test(you[4].textContent), 'You row: points then Brier ' + you[1].textContent + ' ' + you[4].textContent);
+  check(+you[1].textContent.replace('\u2212', '-') === pts(+you[4].textContent) || Math.abs(+you[1].textContent.replace('\u2212', '-') - pts(+you[4].textContent)) <= 2, 'points do not match Brier');
+  // screening report
+  $('resHome').click(); await until(() => vis('start'), 'start'); $('reportBtn').click();
+  await until(() => D.querySelector('#rpRows .pick'), 'report rows');
+  check(/^Points$/.test(D.querySelector('#report thead th:nth-child(3)').textContent), 'report header');
+  check(/^[+\u2212]?\d+ Brier 0\.\d\d$/.test(D.querySelector('#rpRows td:nth-child(3)').textContent), 'report points cell: ' + D.querySelector('#rpRows td:nth-child(3)').textContent);
+  D.querySelector('#rpRows .pick').click();
+  check(![...$('rpCompare').children].some(tr => /Word count/.test(tr.textContent)) && /Word count/.test($('rpMore').textContent), 'report word count');
+  check(!errors.length, errors.join(' | '));
+});
+
 /* run */
 const SHOTS = {
   results: async () => { await load(); await startAs('practice'); await playAll('practice'); await until(() => vis('transition'), 't'); $('trResults').click(); await until(() => vis('results'), 'r'); },
@@ -379,12 +559,16 @@ const SHOTS = {
   case: async () => { await load(); await startAs('practice'); $('fundYes').click(); $('fundYes').dispatchEvent(new W.Event('input', {bubbles: true})); setRange('pDelivered', 85); setRange('pFollow', 35); },
   spar: async () => { await load(); await startAs('practice'); $('fundNo').click(); $('fundNo').dispatchEvent(new W.Event('input', {bubbles: true})); $('saveBtn').click(); await until(() => vis('sparForm'), 's'); await until(() => $('sparWait').hidden, 'w'); $('sparWait').hidden = false; $('sparQs').replaceChildren(); },
   reveal: async () => { await load(); await startAs('practice'); await playOne(true, 70, 30); await playOne(false, 40, 60); $('saveBtn'); await until(() => vis('decisionForm'), 'd'); $('fundYes').click(); $('fundYes').dispatchEvent(new W.Event('input', {bubbles: true})); $('saveBtn').click(); await until(() => vis('sparForm'), 's'); await until(() => $('sparWait').hidden, 'w'); $('sparBtn').click(); await until(() => vis('revealView'), 'r'); await sleep(900); },
+  resultsCompare: async () => { await SHOTS.results(); $('compareWrap').open = true; $('bdMoreWrap').open = true; },
+  revealOpen: async () => { await SHOTS.reveal(); $('rvMore').open = true; },
+  revealRevised: async () => { await load(); await startAs('practice'); await toReveal(true, 50, 50, [0, 100]); await sleep(900); },
   start: async () => { await load(); }
 };
 if (document.currentScript && /noauto/.test(document.currentScript.src)) {
   const name = new URLSearchParams(location.search).get('screen');
   SHOTS[name]().then(async () => {
-    const y = +(new URLSearchParams(location.search).get('y') || 0);
+    const yy = new URLSearchParams(location.search).get('y') || '0';  /* a pixel offset, or an element id to scroll to the top */
+    const y = /^\d+$/.test(yy) ? +yy : W.scrollY + $(yy).getBoundingClientRect().top - 90;
     if (name === 'results' || name === 'editor') { const r = new URLSearchParams(location.search).get('open'); if (r) rowsShown()[+r].click(); }
     W.scrollTo(0, y); document.title = 'DONE';
   });
