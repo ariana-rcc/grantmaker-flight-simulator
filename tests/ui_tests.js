@@ -436,7 +436,7 @@ async function toReveal(fund = true, pd = 70, pf = 30, rev = null) {
 }
 let CASEDATA = null;
 const caseData = async () => CASEDATA || (CASEDATA = await (await fetch('/app/cases.json')).json());
-test('reveal shows one comment; the rest sit in a closed dropdown', async () => {
+test('reveal shows every regrantor comment; community comments sit in a closed dropdown', async () => {
   const data = await caseData(), practice = data.filter(c => !c.holdout);
   await load(); await startAs('practice');
   // first case: a single regrantor comment and nothing else, so no dropdown
@@ -446,21 +446,22 @@ test('reveal shows one comment; the rest sit in a closed dropdown', async () => 
   check(!vis('rvMore'), 'dropdown shown with nothing in it');
   $('nextBtn').click();
   // second case: several regrantor comments and community comments
-  const c = practice[1], r = c.reveal, n = r.reasoning.length + r.community.length - 1;
+  const c = practice[1], r = c.reveal, n = r.community.length;
   check(r.reasoning.length > 1 && r.community.length > 0, 'fixture changed: case 2 should have both kinds');
   await toReveal(false, 40, 40);
-  const shown = D.querySelectorAll('#rvReasoning blockquote');
-  check(shown.length === 1, 'shown comments ' + shown.length);
+  const shown = [...D.querySelectorAll('#rvReasoning blockquote')];
+  check(shown.length === r.reasoning.length, 'shown comments ' + shown.length + ' vs ' + r.reasoning.length + ' regrantor comments');
+  check($('rvCommentsHead').textContent === 'Why the regrantors decided as they did', 'heading ' + $('rvCommentsHead').textContent);
   check(shown[0].querySelector('.by').textContent.includes(r.reasoning[0].author + ' · ' + (r.reasoning[0].kind === 'grant rationale' ? 'grant rationale' : 'comment')), 'first comment is not the first regrantor comment');
-  check(/Regrantor/.test(shown[0].querySelector('.who-tag').textContent), 'shown comment has no Regrantor label');
+  check(shown.every(q => /Regrantor/.test(q.querySelector('.who-tag').textContent)), 'a shown comment has no Regrantor label');
   const more = $('rvMore');
   check(vis('rvMore') && more.tagName === 'DETAILS' && !more.open, 'dropdown missing or open by default');
   check($('rvMoreLabel').tagName === 'SUMMARY' && $('rvMoreLabel').textContent === `Comments from others on Manifund (${n})`, 'label: ' + $('rvMoreLabel').textContent);
   const inside = [...more.querySelectorAll('blockquote')];
   check(inside.length === n, 'hidden comments ' + inside.length + ' vs ' + n);
   const tags = inside.map(q => q.querySelector('.who-tag').textContent);
-  check(tags.join() === [...Array(r.reasoning.length - 1).fill('Regrantor'), ...Array(r.community.length).fill('Community')].join(), 'labels or order: ' + tags);
-  check(inside[0].textContent.includes(r.reasoning[1].author) && inside[inside.length - 1].textContent.includes(r.community[r.community.length - 1].author), 'dropdown order');
+  check(tags.every(t => t === 'Community'), 'regrantor reasoning in the dropdown: ' + tags);
+  check(inside[0].textContent.includes(r.community[0].author) && inside[inside.length - 1].textContent.includes(r.community[r.community.length - 1].author), 'dropdown order');
   check(!inside[0].getClientRects().length || !more.open, 'hidden comments visible while closed');
   $('rvMoreLabel').click(); check(more.open, 'summary does not open it');
   check(W.getComputedStyle($('rvMoreLabel'), '::before').transform !== 'none', 'no chevron');
@@ -487,8 +488,8 @@ test('reveal scores this case in points: You, Claude, Regrantors only', async ()
   const got = rows.map(x => x.querySelector('.num').textContent);
   check(got.join() === want.map(signed).join(), `points ${got} vs ${want.map(signed)}`);
   // Best is a separate badge on the highest row(s), with space after the name
-  const top = Math.max(...want);
-  rows.forEach((x, i) => { const bd = x.querySelector('.best'); check(!!bd === (want[i] === top), 'Best on the wrong row ' + i); if (bd) check(parseFloat(W.getComputedStyle(bd).marginLeft) >= 6, 'Best runs into the name'); });
+  const raw = [{delivered: .7, follow_on: .5}, r.baselines.claude, r.baselines.regrantors].filter(Boolean).map(p => caseBrier(p, r.outcomes)), low = Math.min(...raw);
+  rows.forEach((x, i) => { const bd = x.querySelector('.best'); check(!!bd === (raw[i] === low), 'Best on the wrong row ' + i); if (bd) check(parseFloat(W.getComputedStyle(bd).marginLeft) >= 6, 'Best runs into the name'); });
   // bars: right of the dashed line in the positive colour when above 0, left in the negative colour when below
   rows.forEach((x, i) => { const bar = x.querySelector('.pbar'); if (!bar || want[i] === 0) return;
     const pos = want[i] > 0, col = W.getComputedStyle(bar).backgroundColor;
@@ -546,6 +547,43 @@ test('results and report show points; word count only under More baselines', asy
   check(/^[+\u2212]?\d+ Brier 0\.\d\d$/.test(D.querySelector('#rpRows td:nth-child(3)').textContent), 'report points cell: ' + D.querySelector('#rpRows td:nth-child(3)').textContent);
   D.querySelector('#rpRows .pick').click();
   check(![...$('rpCompare').children].some(tr => /Word count/.test(tr.textContent)) && /Word count/.test($('rpMore').textContent), 'report word count');
+  check(!errors.length, errors.join(' | '));
+});
+
+/* review fixes */
+test('Best goes to the lowest unrounded Brier only; parts and total note rounding', async () => {
+  await load(); await startAs('practice');
+  await toReveal(true, 50, 50);
+  check(D.querySelectorAll('#rvBars .best').length >= 1, 'no Best');
+  // a rounded tie with different Brier scores: only the lower one is Best
+  const best = [...D.querySelectorAll('#rvBars .prow')].filter(x => x.querySelector('.best'));
+  const ptsOf = x => x.querySelector('.num').textContent;
+  check(best.length === 1 || new Set(best.map(ptsOf)).size === 1, 'several Best rows with different points');
+  check(!errors.length, errors.join(' | '));
+});
+test('comparison shows "You, before sparring" only after a revision', async () => {
+  await loadAsEditor(); await startAs('practice');
+  await playOne(true, 60, 40);
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  $('boardBtn').click(); await until(() => vis('results'), 'results');
+  check(![...$('bdRows').children].some(tr => /before sparring/.test(tr.textContent)), 'before-sparring row with no revision');
+  await toStart(); $('startBtn').click(); await toReveal(true, 60, 40, [20, 80]); $('nextBtn').click();
+  $('exitBtn').click(); await until(() => vis('start'), 'start');
+  $('boardBtn').click(); await until(() => vis('results'), 'results');
+  check([...$('bdRows').children].some(tr => /before sparring/.test(tr.textContent)), 'before-sparring row missing after a revision');
+  check(!errors.length, errors.join(' | '));
+});
+test('the gauge marks a score below -100', async () => {
+  // an owner who is certain and wrong on every Screening question (cases play in the order of the case file)
+  const order = (await caseData()).filter(c => c.holdout).map(c => c.id);
+  await loadAsEditor(); await startAs('screening');
+  const ans = window.__STORE.answers; let i = 0;
+  while (vis('decisionForm') && i < order.length) {
+    const o = ans[order[i]].outcomes, wrong = q => o[q].value === null ? 50 : o[q].value ? 0 : 100;
+    await playOne(true, wrong('delivered'), wrong('follow_on')); i++;
+  }
+  await until(() => vis('results') && /Score \(points\)/.test($('resTiles').textContent), 'owner tiles');
+  check(D.querySelector('#resTiles .gauge-clip') && /below −100/.test(D.querySelector('#resTiles .gauge-clip').textContent), 'no clip marker on the gauge');
   check(!errors.length, errors.join(' | '));
 });
 

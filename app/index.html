@@ -930,7 +930,7 @@ function reveal() {
   const b = r.baselines, fin = finalP(f), rows = [{name: 'You', p: fin, you: true}];
   if (b.claude) rows.push({name: 'Claude', star: b.claude.recognized, p: b.claude});
   rows.push({name: 'Regrantors', p: b.regrantors});
-  const scored = rows.map(x => ({...x, pts: P(brier(x.p, r.outcomes))}));
+  const scored = rows.map(x => { const s = brier(x.p, r.outcomes); return {...x, s, pts: P(s)}; });
   const bars = $('rvBars'); bars.replaceChildren();
   bars.classList.toggle('has-orig', !!f.revised);
   if (scored[0].pts === null) {
@@ -941,14 +941,19 @@ function reveal() {
     at.append(el('span', '\u2212100', 'lo'), el('span', 'Answering 50%', 'mid'), el('span', '+100', 'hi'));
     axis.append(el('span'), at, el('span')); axis.setAttribute('aria-hidden', 'true');
     bars.append(axis);
-    const best = Math.max(...scored.filter(x => x.pts !== null).map(x => x.pts));
-    for (const x of scored) bars.append(pointsRow(x, x.pts === best, x.you && f.revised ? P(brier(f.p, r.outcomes)) : null));
+    /* Best compares the unrounded Brier scores, so two rows share it only on an exact tie */
+    const minS = Math.min(...scored.filter(x => x.s !== null).map(x => x.s));
+    for (const x of scored) bars.append(pointsRow(x, x.s === minS, x.you && f.revised ? P(brier(f.p, r.outcomes)) : null));
     const per = QS.map(q => {
       const o = r.outcomes[q].value, lab = q === 'delivered' ? 'Delivered' : 'Follow-on';
       return o === null ? `${lab}: you said ${pct(fin[q])}, not known yet → not scored`
         : `${lab}: you said ${pct(fin[q])}, it ${o ? 'happened' : 'didn\'t'} → ${fmtPts(P((fin[q] - (o ? 1 : 0)) ** 2))}`;
     });
     bars.insertBefore(el('p', per.join(' · '), 'pbreak'), bars.children[2]);
+    /* each part and the total are rounded on their own, so say so when the parts don't average to the total shown */
+    const parts = QS.filter(q => r.outcomes[q].value !== null).map(q => P((fin[q] - (r.outcomes[q].value ? 1 : 0)) ** 2));
+    if (parts.length > 1 && Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) !== scored[0].pts)
+      $('rvScoreNote').textContent += ' Each figure is rounded on its own, so the two questions may not average exactly to your total.';
     const fl = fundedLine(f, fin, d.funded, b.base_rate && b.base_rate.funded);
     if (fl) bars.insertBefore(el('p', fl, 'pbreak'), bars.children[3]);
   }
@@ -957,11 +962,12 @@ function reveal() {
     'Regrantors: 70% on both questions if they funded it, 30% if not.'
   ].filter(Boolean).join(' ');
 
-  /* one comment in full (the first regrantor comment, else the first community one); the rest in a closed dropdown */
-  const all = [...r.reasoning.map(x => ({...x, reg: true})), ...r.community.map(x => ({...x, reg: false}))];
-  const [first, ...rest] = all;
-  $('rvCommentsHead').textContent = first && !first.reg ? 'What others said on Manifund' : 'Why the regrantors decided as they did';
-  $('rvReasoning').replaceChildren(first ? commentBlock(first) : el('p', 'No comments on Manifund for this project.', 'muted'));
+  /* every regrantor comment in full; community comments in a closed dropdown. With no regrantor comment, the first
+     community comment is shown in full instead. */
+  const regs = r.reasoning.map(x => ({...x, reg: true})), comm = r.community.map(x => ({...x, reg: false}));
+  const shown = regs.length ? regs : comm.slice(0, 1), rest = regs.length ? comm : comm.slice(1);
+  $('rvCommentsHead').textContent = regs.length ? 'Why the regrantors decided as they did' : 'What others said on Manifund';
+  $('rvReasoning').replaceChildren(...(shown.length ? shown.map(commentBlock) : [el('p', 'No comments on Manifund for this project.', 'muted')]));
   $('rvMore').open = false; $('rvMore').hidden = !rest.length;
   $('rvMoreLabel').textContent = `Comments from others on Manifund (${rest.length})`;
   $('rvMoreList').replaceChildren(...rest.map(commentBlock));
@@ -981,7 +987,8 @@ function evalRows(list, getOutcomes, getBase) {
     const base = S.brier(xs.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
     return {name, you, items, b, skill: S.skill(b.overall, base), experts: S.skillVsBase(items, 'funded').points};
   };
-  const rows = [rowOf('You', list, x => finalP(x.f), true), rowOf('You, before sparring', list, x => x.f.p)];
+  const rows = [rowOf('You', list, x => finalP(x.f), true)];
+  if (list.some(x => x.f.revised)) rows.push(rowOf('You, before sparring', list, x => x.f.p));
   const withClaude = list.filter(x => getBase(x).claude);
   if (withClaude.length) {
     rows.push(rowOf('Claude', withClaude, x => getBase(x).claude));
@@ -1145,6 +1152,8 @@ function gauge(value, baseBrier, small) {
   if (value !== null && value !== undefined) {
     const [nx, ny] = pt(value, R - 14);
     svg.append(mk('line', {x1: cx, y1: cy, x2: nx, y2: ny, stroke: 'var(--text)', 'stroke-width': 3, 'stroke-linecap': 'round'}), mk('circle', {cx, cy, r: 6, fill: 'var(--text)'}));
+    /* the dial ends at -100 points (Brier 0.5); a lower score pins the needle, so mark it */
+    if (value > 0.5) { const t = mk('text', {x: 2, y: 110, 'font-size': 11, fill: 'var(--neg)', class: 'gauge-clip'}); t.textContent = '\u25C0 below \u2212100'; svg.append(t); }
   }
   const wrap = el('div'); wrap.append(svg);
   if (!small) {
