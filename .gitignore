@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# Raw Manifund pull: ~30 MB, regenerable with scripts/pull_manifund.py
+data/raw/
+
+# Screening answers. These hold the real outcomes for the holdout cases.
+# Keep them committed only if the repo is PRIVATE. For a public repo,
+# remove the leading "# " from the four lines below.
+data/cases.json
+data/holdout_answers.json
+data/verification_sheet.csv
+data/llm_baseline.json
+data/shortlist.csv

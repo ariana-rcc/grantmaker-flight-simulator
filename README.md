@@ -1,0 +1,177 @@
+# Grantmaker Flight Simulator
+
+Practice and screening for AI safety grantmakers, using past grant proposals whose results are already known.
+
+A player reads a real Manifund proposal as it was first posted. They decide whether to fund it, and give a probability for each of two outcomes. Claude then asks three pointed questions about their reasoning, the way a skeptical senior grantmaker would. The player may revise their probabilities once. The reveal shows what actually happened, what the real regrantors decided and why, and how the player scored against Claude and simple baselines.
+
+Built for Mangrove Grantmaking 50x (Track B: Evaluate), Dec 11–13, 2026. The full design is in [Grantmaker Flight Simulator prototype spec and LLM build plan.md](Grantmaker%20Flight%20Simulator%20prototype%20spec%20and%20LLM%20build%20plan.md).
+
+## Why
+
+AI safety has far more money than trained people to allocate it. Grantmakers learn slowly because real outcomes take 12–24 months to arrive. The simulator gives feedback in minutes by using outcomes that are already known, and it gives funders a scored way to screen grantmaker candidates.
+
+## Status
+
+| Step | What | Status |
+| --- | --- | --- |
+| 0 | Pull Manifund data; shortlist 37 candidates, funded vs not funded | Done |
+| 1 | Case schema, case builder, automatic outcome checks, hand-check sheet, validator | Done; 30 cases picked (22 funded, 8 not funded; 10 holdout) |
+| 2 | App shell: Start, Case and Decision screens | Done; published as a private Claude artifact |
+| 3 | Hand-check outcomes on the queued cases (13 cases) | To do (people) |
+| 4 | Baselines: Claude forecaster, leakage check, base rate, word count | Claude forecasts and leakage check done by hand (`data/llm_baseline.json`); base rate and word count are computed at scoring time |
+| 5 | Sparring questions and the Reveal screen | Done |
+| 6 | Scoring, scoreboard, calibration chart, screening mode and report | Done; 29 scoring tests pass |
+| 7 | Play-test, demo video, write-up, submit (before Dec 13, 12:00 PM) | Not started |
+
+## How it works
+
+### Two modes
+
+- **Practice:** 20 cases. Each one goes Case → Decision → Sparring → Reveal → Scoreboard.
+- **Screening:** 10 holdout cases, with no reveal. It ends in a report a funder can share.
+
+### What a player is scored on (version 1)
+
+Version 1 follows the spec's "fast path": most outcomes come from automatic checks on Manifund's own data, and a smaller set is checked by hand.
+
+| Score | Measures | Source |
+| --- | --- | --- |
+| Expert match | Did the player fund what Manifund's regrantors funded, and pass on what they passed on? | Manifund donation records and regrantor comments |
+| Delivered | Did the project deliver its main output within 12 months? | Automatic check, hand-checked where it can't see |
+| Follow-on | Did the team raise further funding within 18 months? | Automatic check, hand-checked where it can't see |
+
+Probabilities are scored with the Brier score (lower is better; always saying 50% scores 0.25). Each player is compared with four baselines:
+- **Base rate:** how often each outcome happened across all cases.
+- **Word count:** longer proposals get higher probabilities.
+- **The real decision:** whether the regrantors funded it.
+- **Claude's own forecast**, made from the proposal text alone.
+
+Every outcome on the reveal is marked "verified" or "automatic proxy".
+
+### Funded vs not funded
+
+Version 1 keeps the decision a simple two-way split. Manifund money comes from regrantors, who are experts given a budget to allocate, and from crowd donors giving their own money. Only cases where regrantors made the call are used:
+
+| Type | Rule | Version 1 target |
+| --- | --- | --- |
+| Funded | Reached its minimum funding goal, and regrantors gave at least half of the donated money | about 22 |
+| Not funded | Missed its minimum, and a regrantor left a substantive comment (within 12 months) that neither backs it nor offers money | about 8 |
+
+Dropped:
+- **Crowd-led:** funded, but regrantors gave less than half, or nothing.
+- **Expert-offered:** missed its minimum although a regrantor backed it (money was likely offered, then returned). It isn't a decline.
+- **No signal:** never funded and no regrantor engaged. "Nobody looked" isn't a decline.
+
+How it's determined:
+- **Who is a regrantor** comes from the `regranter_status` flag in Manifund's users API. The flag persists for past regrantors. Two institutional grantmakers that give through Manifund accounts (the Long-Term Future Fund and AISTOF) also count as experts; the list is in `scripts/manifund.py`.
+- **Who gave what** comes from each user's donation transactions. The 50% threshold is `MIN_REGRANTOR_SHARE` in `scripts/manifund.py`.
+- **Telling a pass from a backing** relies on the comment's wording. The shortlist shows a snippet of each regrantor comment so a person can confirm it.
+- **On the reveal**, the regrantor reasoning shows only regrantors' comments, up to a week after their last donation. Other comments appear separately as "community comments".
+
+### The automatic outcome checks and their limits
+
+| Outcome | Counts as yes | Counts as no or unresolved |
+| --- | --- | --- |
+| Delivered | The creator posted a final report on Manifund within 12 months, or the project is marked complete | **No:** funded but no final report. **Unresolved:** never funded on Manifund |
+| Follow-on | The same creator had another project funded on Manifund within 18 months | **No:** otherwise |
+
+These checks only see activity on Manifund, so:
+- **A "no" is often wrong.** Teams deliver without reporting, and raise money from other funders.
+- **Unfunded projects leave no trail.** The checks can't answer anything for them.
+- **Left uncorrected, this favors players who fund a lot.** The hand check covers every unfunded case, plus a sample of funded cases with no final report, so we can report how often the automatic "no" was wrong.
+
+## Data pipeline
+
+Everything runs on Python 3.9+ with the standard library only.
+
+```bash
+python3 scripts/pull_manifund.py      # projects and comments since 2023, plus all users -> data/raw/
+python3 scripts/shortlist.py          # 37 candidates -> data/shortlist.csv (rerunning overwrites your picks)
+# by hand: mark 30 rows in `pick` (about 22 funded, 8 not-funded) and 10 of them in `holdout`
+#          (a holdout mark alone also counts as picked); set `category`; read `expert_snippet` on not-funded rows
+python3 scripts/build_cases.py        # -> data/cases.json and data/verification_sheet.csv
+# by hand: fill data/verification_sheet.csv (yes / no / unclear + evidence URLs)
+python3 scripts/build_cases.py        # merges hand-checked answers into the cases
+python3 scripts/validate.py           # schema check and readiness report; add --final before the demo
+python3 scripts/build_app.py          # case text for all, reveal + baselines for practice cases -> app/cases.json;
+                                      # screening answers -> data/holdout_answers.json (load into the database's answers/)
+osascript -l JavaScript tests/test_scoring.js   # scoring tests on hand-worked cases (no Node needed)
+```
+
+### How cases are chosen
+
+`shortlist.py` keeps AI safety projects (Manifund cause tags `tais` and `ai-gov`) that meet all of these:
+- posted between Jan 2023 and Jun 2025, so at least 12 months have passed;
+- funding result known;
+- at least 150 words.
+
+It then drops:
+- **Well-known organisations**, because players and Claude already know how they turned out. The list is at the top of the script.
+- **Asks over $300k and general-support asks**, which have no single deliverable.
+- **Retroactive funding and impact certificates**, where the output already existed when posted.
+- **Personal expenses** such as medical bills, which have no deliverable and are private.
+- **Crowd-led, expert-offered and no-signal projects** (see "Funded vs not funded" above).
+
+Within each case type, it ranks projects with a regrantor "grant rationale" first, then by number of regrantor commenters, then by community comments. It lists 26 funded projects, spread across four categories, and every not-funded project. In the current pull, the eligible pool has 34 funded and 11 not-funded projects; 23 crowd-led, 8 expert-offered and 71 no-signal projects were dropped.
+
+### What `build_cases.py` produces for each case
+
+- the proposal text, a copy with names removed (auto-drafted, then checked by a person) and a neutral title for name-hidden play;
+- the real decision: funded or not funded, the total raised, regrantor dollars vs crowd dollars, and which regrantors gave;
+- the regrantor reasoning (regrantors only, grant rationales first) and up to three community comments;
+- the automatic outcome answers, overridden by any hand-checked answer from the sheet;
+- warnings where the proposal text may contain hindsight, such as an "update" section or a mention of a later year.
+
+Rerunning the builder is safe: hand-check answers are matched by Manifund project id and are never overwritten.
+
+## Repository layout
+
+```
+app/
+  index.html                the app: start, case, decision, sparring, reveal, scoreboard, screening report
+  scoring.js                Brier, skill, calibration, decisions and profile (pure functions)
+  cases.json                case text; reveal and baselines for practice cases only (generated)
+data/
+  raw/                      Manifund API pull (projects, comments, users)
+  shortlist.csv             37 candidates; mark pick / holdout here
+  shortlist_excluded.txt    what the filters dropped, and why
+  case.schema.json          the case format
+  cases.json                built cases (generated)
+  verification_sheet.csv    hand-check sheet (filled in by people)
+  llm_baseline.json         Claude's forecasts and recognition check per case (see its caveats)
+  holdout_answers.json      screening answers for the database (generated)
+tests/
+  test_scoring.js           scoring tests
+scripts/
+  manifund.py               shared loading and funded / not-funded classification
+  pull_manifund.py  shortlist.py  build_cases.py  validate.py  build_app.py
+```
+
+### The app
+
+The app is a single HTML/JavaScript page published as a Claude artifact, so the sparring partner can call Claude without an API key in the browser. `app/index.html` loads `app/cases.json`; publish both together.
+
+- **Start:** choose Practice (the 20 non-holdout cases) or Screening (the 10 holdout cases), enter a name or anonymous ID, and choose whether names are hidden (on by default).
+- **Case and Decision:** the proposal (with its ask, minimum, posting date, category and length) sits beside the decision panel: Fund or Pass, a 0–100% slider in 5% steps for each outcome, and a rationale of up to 300 characters. Submitting locks the decision.
+- **Sparring:** Claude, called from the page with the spec's sparring prompt (Opus 5.5, low effort), asks three questions about the decision. It receives only what the player saw plus their decision, never outcomes or regrantor text. The player may then revise both forecasts once. If Claude is unavailable, the player can still revise and continue.
+- **Reveal (Practice only):** the real title and Manifund link, what the regrantors decided (amounts and who gave), each outcome marked "verified by hand" or "automatic proxy" with its note and evidence links, whether the player made the same call, and this case's Brier score for the player (revised and original), Claude, the regrantors, the base rate and word count. Regrantor reasoning is shown in full; other Manifund comments sit behind a toggle. Claude's score is starred where it recognised the project. Screening mode skips the reveal.
+- **Scoreboard (Practice):** shown after the last practice case and from the start screen. It has the player's Brier score and skill against the base rate, how often they made the same call as the regrantors, and how much sparring changed their score. A table compares the player, Claude (also without the cases it recognised), the regrantors, the base rate and word count on the same cases. Below it are a five-bin calibration chart (bins with under 10 forecasts in grey), a fund/pass against delivered/not-delivered table, and the player profile after 10 cases. "Good outcome" means the project delivered, since version 1 has only two outcomes.
+- **Screening report (owner and editors only):** lists every candidate who finished screening cases, with the same scores and profile, and a case-by-case table with a "Copy report as text" button. The answers for the 10 screening cases live in the artifact's database under `answers/`, readable only by the owner and editors (loaded from `data/holdout_answers.json`), so candidates never receive them.
+- **Storage:** each player has one record, `players/<id>`, holding their name, mode and one entry per case (`fund`, `p` and `revised_p` with `delivered` and `follow_on` from 0 to 1, `revised`, `rationale`, the sparring questions, `stage`, `names_hidden`, timestamps). Players can read and write only their own record; the artifact's owner can read everyone's, which the screening report will use. Signed-out viewers keep their answers in their own browser only.
+- **What the page holds:** `app/cases.json` carries the reveal (decision, reasoning, outcomes, baselines) for the 20 practice cases only. Screening cases carry no answers, so a candidate cannot find them in the page. Practice answers are visible to anyone who reads the page's files; that is accepted for practice.
+- **Who can save:** players signed in to claude.ai with at least Contributor access save to their account, where the owner can read them. Anyone else, including people opening a public link from outside the organisation, saves in their own browser only, so the owner never sees their results.
+
+## Known limitations
+
+- **Small and Manifund-only:** 30 public cases. Grants from large funders differ in size and type.
+- **Proxy outcomes are not impact.** A delivered output can matter to no one.
+- **Luck:** one success says little about judgment, so scores are reported across all cases, never per hit.
+- **Claude may recognise a project.** A leakage check flags these (12 of 30), and the Claude baseline is reported with and without them.
+- **The Claude baseline was made by hand, not by an API run.** Claude read each proposal in a coding session and recorded its forecasts. Its fund / pass answers are not blind, because the same session had seen the real decisions, so only the two outcome forecasts are scored.
+- **Real people's projects:** names are hidden by default, and the interface never frames an outcome as a failure.
+- **Regrantor classification is approximate.** Someone who stopped being a regrantor might have lost the flag. A pass vs a backing is read from comment wording, so a person checks it.
+- **The not-funded pool is small** (11 candidates, some doubtful), so the set leans toward funded cases. The base-rate baseline shows how much a player gains from simply always funding.
+
+## Data source
+
+Public data from the [Manifund API](https://manifund.org/docs) (`/api/v0/projects`, `/api/v0/comments`, `/api/v0/users`), pulled with a one-second pause between requests.

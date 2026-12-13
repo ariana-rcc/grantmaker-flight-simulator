@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grantmaker Flight Simulator</title>
+<meta name="claude:search" content="A practice and screening game for AI safety grantmakers. A player reads real past funding proposals, decides whether to fund each one, forecasts whether the project delivered and raised follow-on funding, answers three skeptical questions from Claude, then sees what really happened and how their forecasts scored. Ice-blue pages with ink text, a proposal reader beside a decision panel, like a forecasting or case-study trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f9);--paper:light-dark(#fff,#0c3242);--line:light-dark(#b5d6e2,#1d4d60);--soft:light-dark(#4a6773,#9cc0cd);--hot:#ff2e7e;--hot-ink:light-dark(#c8105a,#ff6fa5);--yes:light-dark(#0b6b4f,#5fd3a8);--no:light-dark(#a3122f,#ff8099)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:20px}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.muted{color:var(--soft)}
+a{color:var(--hot-ink)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.btn{min-height:44px;padding:10px 20px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+.panel{background:var(--paper);border-radius:14px;padding:clamp(18px,2.5vw,28px)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.status{font-size:14px;color:var(--soft);min-height:1.5em;margin-top:10px}
+
+/* start */
+#start .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start;margin-top:28px}
+@media(max-width:860px){#start .grid{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:18px;max-width:60ch;margin:14px 0 0}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mode{display:block;position:relative;padding:18px;border-radius:12px;background:var(--bg);border:2px solid var(--line);cursor:pointer}
+.mode input{position:absolute;opacity:0}
+.mode:has(input:checked){border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+.mode:has(input:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
+.mode b{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px}
+.mode .n{font-family:"Space Grotesk",sans-serif;font-size:44px;line-height:1;color:var(--hot-ink);margin:8px 0 4px}
+label.f{display:block;font-weight:600;margin:20px 0 6px}
+input[type=text]{width:100%;min-height:44px;font-size:16px;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--paper)}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:18px}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--hot)}
+.steps{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.steps i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px}
+
+/* play */
+.bar{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.bar button{background:none;border:0;color:inherit;text-decoration:underline;min-height:44px;padding:0}
+.track{flex:1 1 180px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--bg) 25%,transparent);overflow:hidden}
+.track span{display:block;height:100%;background:var(--hot);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.track span{transition:none}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+article{background:var(--paper);border-radius:14px;padding:clamp(18px,3vw,40px)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 28px;margin:16px 0 20px;padding-bottom:18px;border-bottom:2px solid var(--line)}
+.meta div{font-size:14px;color:var(--soft)}
+.meta b{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px;color:var(--ink)}
+.prose{max-width:70ch;overflow-wrap:anywhere}
+.prose h4{font-family:"Space Grotesk",sans-serif;font-size:19px;margin:26px 0 6px}
+.prose p{margin:0 0 14px}
+.prose ul{margin:0 0 14px;padding-left:22px}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--bg);font-size:14px;font-weight:600}
+aside{position:sticky;top:84px}
+@media(max-width:900px){aside{position:static}}
+aside .panel{border:2px solid var(--ink)}
+fieldset{border:0;padding:0;margin:0 0 22px}
+legend{font-weight:600;margin-bottom:8px;padding:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{display:grid;place-items:center;min-height:48px;border-radius:8px;border:2px solid var(--line);font-weight:600;cursor:pointer;position:relative}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg label:has(input:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
+.q{font-size:15px;margin:0 0 6px}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:center}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
+output{font-family:"Space Grotesk",sans-serif;font-size:26px;text-align:right}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:-6px;padding-right:76px}
+textarea{width:100%;min-height:96px;font-size:16px;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg);resize:vertical}
+.count{font-size:13px;color:var(--soft);text-align:right}
+.qs{margin:12px 0 18px;padding-left:22px;display:grid;gap:10px}
+.qs li{padding-left:4px}
+.wait{display:flex;gap:10px;align-items:center;color:var(--soft);margin:14px 0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--hot);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.was{font-size:13px;color:var(--soft);margin:-4px 0 8px}
+
+/* reveal */
+.rv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+@media(max-width:760px){.rv{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border-radius:14px;padding:18px}
+.card .k{font-size:14px;color:var(--soft)}
+.card .v{font-family:"Space Grotesk",sans-serif;font-size:32px;line-height:1.1;margin:6px 0}
+.card .v.yes{color:var(--yes)}.card .v.no{color:var(--no)}.card .v.na{color:var(--soft)}
+.card p{margin:6px 0 0;font-size:14px}
+.src{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin-top:6px}
+.rvcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+@media(max-width:900px){.rvcols{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:10px;margin-top:12px}
+.brow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.brow .t{height:14px;border-radius:7px;background:var(--bg);overflow:hidden}
+.brow .t span{display:block;height:100%;background:var(--soft)}
+.brow.you .t span{background:var(--hot)}
+.brow.you{font-weight:600}
+.brow .n{text-align:right;font-variant-numeric:tabular-nums}
+blockquote{margin:14px 0 0;padding:14px 16px;background:var(--paper);border-radius:10px;border-left:4px solid var(--ink)}
+blockquote .by{font-size:13px;color:var(--soft);margin-bottom:6px}
+blockquote .body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+@media(max-width:760px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.figs .card .v{font-size:clamp(28px,4vw,40px)}
+.bcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+@media(max-width:900px){.bcols{grid-template-columns:minmax(0,1fr)}}
+tr.you td{font-weight:600}
+#calSvg{width:100%;height:auto;display:block;margin-top:8px}
+.x2{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:12px;font-size:14px}
+.x2 div{background:var(--paper);border-radius:8px;padding:10px;text-align:center}
+.x2 .h{background:none;font-weight:600;color:var(--soft);padding:4px}
+.x2 b{display:block;font-family:"Space Grotesk",sans-serif;font-size:28px}
+.labels{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.labels span{padding:6px 14px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:600}
+.pick{background:none;border:0;padding:0;color:var(--hot-ink);text-decoration:underline;min-height:32px;text-align:left}
+#done .big{font-family:"Space Grotesk",sans-serif;font-size:clamp(64px,12vw,140px);line-height:1;color:var(--hot-ink)}
+</style>
+</head>
+<body>
+
+<section id="start" class="band"><div class="wrap">
+  <h1>Grantmaker Flight Simulator</h1>
+  <p class="lead">Read a real AI safety proposal as it was first posted, decide whether to fund it, and forecast what happened next. The outcomes are already known.</p>
+  <div class="grid">
+    <form id="startForm" class="panel">
+      <div class="modes" role="radiogroup" aria-label="Mode">
+        <label class="mode"><input type="radio" name="mode" value="practice" id="modePractice" checked>
+          <b>Practice</b><div class="n" id="nPractice">20</div><span class="muted">cases, with the answer and your score after each one</span></label>
+        <label class="mode"><input type="radio" name="mode" value="screening" id="modeScreening">
+          <b>Screening</b><div class="n" id="nScreening">10</div><span class="muted">unseen cases, no answers shown; results go to the funder</span></label>
+      </div>
+      <label class="f" for="playerName">Your name or an anonymous ID</label>
+      <input type="text" id="playerName" maxlength="60" autocomplete="nickname" placeholder="e.g. reviewer-07" required>
+      <label class="check" for="namesHidden"><input type="checkbox" id="namesHidden" checked>
+        <span>Hide names<br><span class="muted">Shows a neutral title and removes the applicant's name from the text, so you judge the proposal rather than the person.</span></span></label>
+      <div class="actions"><button class="btn" id="startBtn" type="submit" disabled>Loading cases...</button></div>
+      <p class="status" id="storeNote"></p>
+    </form>
+    <div class="panel">
+      <h3>Each case takes 3 to 5 minutes</h3>
+      <ol class="steps">
+        <li><i>1</i><span>Read the proposal: the ask, the minimum and the full text as posted.</span></li>
+        <li><i>2</i><span>Fund or pass, then forecast: did it deliver its main output within 12 months, and did the team raise further funding within 18 months?</span></li>
+        <li><i>3</i><span>Claude, playing a skeptical senior grantmaker, asks three questions about your reasoning. You may revise your forecasts once.</span></li>
+        <li><i>4</i><span>The reveal: what happened, what the regrantors decided and why, and how your forecasts scored against Claude and simple baselines.</span></li>
+      </ol>
+      <div class="actions" style="margin-top:20px">
+        <button class="btn ghost" type="button" id="boardBtn" hidden>Your scoreboard</button>
+        <button class="btn ghost" type="button" id="reportBtn" hidden>Screening report</button>
+      </div>
+      <div id="savedWrap" hidden>
+        <h3 style="margin-top:26px">Your saved cases</h3>
+        <div class="scroll"><table><thead><tr><th>Case</th><th>Mode</th><th>Decision</th><th class="num">Delivered</th><th class="num">Follow-on</th></tr></thead><tbody id="savedRows"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="play" hidden>
+  <div class="bar"><div class="wrap">
+    <strong id="progressLabel">Case 1 of 20</strong>
+    <div class="track" aria-hidden="true"><span id="progressFill" style="width:0"></span></div>
+    <span id="modeLabel">Practice</span>
+    <button type="button" id="exitBtn">Save and exit</button>
+  </div></div>
+
+  <div class="band" id="caseView"><div class="wrap cols">
+    <article>
+      <span class="tag" id="caseCat">Technical</span>
+      <h2 id="caseTitle" style="margin-top:12px">Title</h2>
+      <div class="meta">
+        <div>Posted<b id="caseDate">-</b></div>
+        <div>Ask<b id="caseAsk">-</b></div>
+        <div>Minimum to proceed<b id="caseMin">-</b></div>
+        <div>Length<b id="caseWords">-</b></div>
+      </div>
+      <div class="prose" id="caseText"></div>
+    </article>
+    <aside>
+      <form id="decisionForm" class="panel">
+        <h3>Your decision</h3>
+        <p class="muted" style="margin:4px 0 16px;font-size:14px">Judge only what was known on the posting date.</p>
+        <fieldset><legend>Would you fund this?</legend>
+          <div class="seg">
+            <label><input type="radio" name="fund" value="yes" id="fundYes">Fund</label>
+            <label><input type="radio" name="fund" value="no" id="fundNo">Pass</label>
+          </div>
+        </fieldset>
+        <fieldset><legend>Your forecasts</legend>
+          <p class="q" id="qDelivered">Within 12 months, did it deliver its main stated output?</p>
+          <div class="slider"><input type="range" id="pDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered"><output id="oDelivered" for="pDelivered">50%</output></div>
+          <div class="ends"><span>Surely not</span><span>Surely yes</span></div>
+          <p class="q" id="qFollow" style="margin-top:14px">Within 18 months, did the team raise further funding from any source?</p>
+          <div class="slider"><input type="range" id="pFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow"><output id="oFollow" for="pFollow">50%</output></div>
+          <div class="ends"><span>Surely not</span><span>Surely yes</span></div>
+        </fieldset>
+        <label class="f" for="rationale" style="margin-top:0">Why? <span class="muted" style="font-weight:400">(300 characters; the sparring partner reads it)</span></label>
+        <textarea id="rationale" maxlength="300"></textarea>
+        <div class="count"><span id="rCount">0</span> / 300</div>
+        <div class="actions" style="margin-top:14px"><button class="btn" type="submit" id="saveBtn" disabled>Submit decision</button></div>
+        <p class="status" id="saveNote" role="status"></p>
+      </form>
+
+      <form id="sparForm" class="panel" hidden>
+        <h3>Three questions</h3>
+        <p class="muted" style="margin:4px 0 0;font-size:14px">From a skeptical senior grantmaker. It has not seen what happened either.</p>
+        <div class="wait" id="sparWait"><span class="dot"></span><span>Reading your decision...</span></div>
+        <ol class="qs" id="sparQs" aria-live="polite"></ol>
+        <p class="status" id="sparNote"></p>
+        <fieldset><legend>Revise once, if they changed your mind</legend>
+          <p class="q" id="qDelivered2">Delivered its main output within 12 months?</p>
+          <p class="was" id="wasDelivered"></p>
+          <div class="slider"><input type="range" id="rDelivered" min="0" max="100" step="5" value="50" aria-labelledby="qDelivered2"><output id="orDelivered" for="rDelivered">50%</output></div>
+          <p class="q" id="qFollow2" style="margin-top:14px">Raised further funding within 18 months?</p>
+          <p class="was" id="wasFollow"></p>
+          <div class="slider"><input type="range" id="rFollow" min="0" max="100" step="5" value="50" aria-labelledby="qFollow2"><output id="orFollow" for="rFollow">50%</output></div>
+        </fieldset>
+        <div class="actions"><button class="btn" type="submit" id="sparBtn">Keep my forecasts</button></div>
+      </form>
+    </aside>
+  </div></div>
+
+  <div class="band" id="revealView" hidden><div class="wrap">
+    <p class="muted" style="margin:0 0 6px" id="rvKicker">The reveal</p>
+    <h2 id="rvTitle">Title</h2>
+    <p style="margin:8px 0 0"><a id="rvLink" href="#" target="_blank" rel="noopener">See the project on Manifund</a></p>
+    <div class="rv">
+      <div class="card"><div class="k">The regrantors</div><div class="v" id="rvDecision">Funded</div><p id="rvDecisionNote"></p><p id="rvMatch" style="font-weight:600"></p></div>
+      <div class="card"><div class="k">Delivered within 12 months</div><div class="v" id="rvDelivered">Yes</div><span class="src" id="rvDeliveredSrc">automatic proxy</span><p id="rvDeliveredNote"></p><p id="rvDeliveredEv"></p></div>
+      <div class="card"><div class="k">Further funding within 18 months</div><div class="v" id="rvFollow">No</div><span class="src" id="rvFollowSrc">automatic proxy</span><p id="rvFollowNote"></p><p id="rvFollowEv"></p></div>
+    </div>
+    <div class="rvcols">
+      <div>
+        <h3>Your score on this case</h3>
+        <p class="muted" style="margin:6px 0 0;font-size:14px" id="rvScoreNote">Brier score: lower is better; always answering 50% scores 0.25.</p>
+        <div class="bars" id="rvBars"></div>
+        <p class="muted" style="font-size:13px;margin-top:12px" id="rvClaudeNote"></p>
+      </div>
+      <div>
+        <h3>Why the regrantors decided as they did</h3>
+        <div id="rvReasoning"></div>
+        <details id="rvCommunityWrap"><summary>Comments from others on Manifund</summary><div id="rvCommunity"></div></details>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:32px"><button class="btn" type="button" id="nextBtn">Next case</button></div>
+  </div></div>
+</section>
+
+<section id="board" class="band" hidden><div class="wrap">
+  <p class="muted" style="margin:0 0 6px" id="bdKicker">Practice</p>
+  <h2 id="bdTitle">Your scoreboard</h2>
+  <div class="figs">
+    <div class="card"><div class="k">Brier score</div><div class="v" id="bdBrier">-</div><p>Lower is better; 0.25 is always saying 50%.</p></div>
+    <div class="card"><div class="k">Skill vs base rate</div><div class="v" id="bdSkill">-</div><p>Above 0 beats knowing only how often things happen.</p></div>
+    <div class="card"><div class="k">Same call as regrantors</div><div class="v" id="bdAgree">-</div><p id="bdAgreeNote"></p></div>
+    <div class="card"><div class="k">Effect of sparring</div><div class="v" id="bdRev">-</div><p id="bdRevNote"></p></div>
+  </div>
+  <div class="bcols">
+    <div>
+      <h3>Everyone on the same cases</h3>
+      <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="bdRows"></tbody></table></div>
+      <p class="muted" style="font-size:13px" id="bdRowsNote"></p>
+      <h3 style="margin-top:28px">Your profile</h3>
+      <div class="labels" id="bdLabels"></div>
+      <p id="bdProfileNote" style="margin:10px 0 0"></p>
+    </div>
+    <div>
+      <h3>Calibration</h3>
+      <p class="muted" style="margin:6px 0 0;font-size:14px">Each dot is a group of your forecasts: how often those things came true against what you said. On the diagonal is well calibrated. Grey dots have fewer than 10 forecasts.</p>
+      <svg id="calSvg" role="img" aria-label="Calibration chart"></svg>
+      <h3 style="margin-top:24px">Your calls against what happened</h3>
+      <div class="x2" id="bdX2"></div>
+      <p class="muted" style="font-size:13px" id="bdX2Note"></p>
+    </div>
+  </div>
+  <div class="actions" style="margin-top:32px"><button class="btn" type="button" id="boardHome">Back to start</button></div>
+</div></section>
+
+<section id="report" class="band" hidden><div class="wrap">
+  <p class="muted" style="margin:0 0 6px">For the funder</p>
+  <h2>Screening report</h2>
+  <p class="lead" id="rpNote">Loading...</p>
+  <div class="scroll"><table><thead><tr><th>Candidate</th><th class="num">Cases</th><th class="num">Brier</th><th class="num">Skill</th><th class="num">Same call as regrantors</th><th>Profile</th></tr></thead><tbody id="rpRows"></tbody></table></div>
+  <div id="rpDetail" hidden style="margin-top:32px">
+    <h3 id="rpName">Candidate</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Call</th><th>Regrantors</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Brier</th></tr></thead><tbody id="rpCases"></tbody></table></div>
+    <h3 style="margin-top:24px">On the same cases</h3>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="num">Delivered</th><th class="num">Follow-on</th><th class="num">Overall</th><th class="num">Skill</th></tr></thead><tbody id="rpCompare"></tbody></table></div>
+    <div class="actions"><button class="btn" type="button" id="rpCopy">Copy report as text</button></div>
+    <p class="status" id="rpCopyNote" role="status"></p>
+  </div>
+  <div class="actions" style="margin-top:32px"><button class="btn ghost" type="button" id="reportHome">Back to start</button></div>
+</div></section>
+
+<section id="done" class="band" hidden><div class="wrap">
+  <div class="big" id="doneCount">20</div>
+  <h2>cases complete</h2>
+  <p class="lead" id="doneText">You have finished this set.</p>
+  <div class="actions"><button class="btn" type="button" id="homeBtn">Back to start</button></div>
+</div></section>
+
+<script src="scoring.js"></script>
+<script>
+{
+let CASES = [];
+const KEY = 'gfs:v1';
+const $ = id => document.getElementById(id);
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const pct = p => Math.round(p * 100) + '%';
+const fmtDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}); };
+const CAT = {technical: 'Technical research', governance: 'Governance and policy', fieldbuilding: 'Field-building', tools: 'Tools and infrastructure', other: 'Other'};
+const QS = ['delivered', 'follow_on'];
+
+let state = {player: null, forecasts: {}};
+let db = null, uid = null, sample = null, dirty = false, cur = null, editor = false;
+
+function local(get, val) {
+  try { if (get) return JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.setItem(KEY, JSON.stringify(val)); } catch (e) { return null; }
+}
+const setFor = () => CASES.filter(c => state.player && c.holdout === (state.player.mode === 'screening'));
+const isDone = f => f && f.stage === 'done';
+
+/* storage: one db document per player (players/<id>), else this browser only */
+async function persist() {
+  local(false, state);
+  if (!db || !uid || !state.player) return;
+  try {
+    await db.doc('players/' + uid).set({display_name: state.player.name, mode: state.player.mode,
+      names_hidden: state.player.namesHidden, created_at: state.player.created_at, forecasts: state.forecasts});
+  } catch (err) {
+    db = null;  /* e.g. a view-only share cannot write: carry on in this browser */
+    $('storeNote').textContent = 'Your account could not save these, so they are kept in this browser only.';
+  }
+}
+
+/* proposal text: light Markdown into DOM nodes, text only */
+function clean(s) { return s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/[*_`]{1,3}([^*_`]+)[*_`]{1,3}/g, '$1').replace(/\\([\\`*_{}\[\]()#+\-.!])/g, '$1'); }
+function renderProse(el, text) {
+  el.replaceChildren();
+  let list = null;
+  for (const block of text.replace(/\r/g, '').split(/\n\s*\n/)) {
+    for (const raw of block.split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const bullet = line.match(/^([-*+]|\d+[.)])\s+(.*)$/);
+      if (bullet) {
+        if (!list) { list = document.createElement('ul'); el.append(list); }
+        const li = document.createElement('li'); li.textContent = clean(bullet[2]); list.append(li); continue;
+      }
+      list = null;
+      const head = line.match(/^#{1,6}\s+(.*)$/);
+      const node = document.createElement(head ? 'h4' : 'p');
+      node.textContent = clean(head ? head[1] : line);
+      if (node.textContent.trim()) el.append(node);
+    }
+    list = null;
+  }
+}
+function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+
+function show(view) { for (const v of ['start', 'play', 'done', 'board', 'report']) $(v).hidden = v !== view; window.scrollTo(0, 0); }
+function showPlay(part) {
+  $('caseView').hidden = part === 'reveal'; $('revealView').hidden = part !== 'reveal';
+  $('decisionForm').hidden = part !== 'decide'; $('sparForm').hidden = part !== 'spar';
+  show('play');
+}
+
+function renderStart() {
+  $('nPractice').textContent = CASES.filter(c => !c.holdout).length;
+  $('nScreening').textContent = CASES.filter(c => c.holdout).length;
+  if (state.player) {
+    $('playerName').value = state.player.name;
+    $('namesHidden').checked = state.player.namesHidden;
+    $(state.player.mode === 'screening' ? 'modeScreening' : 'modePractice').checked = true;
+  }
+  $('startBtn').textContent = Object.keys(state.forecasts).length ? 'Continue' : 'Start';
+  $('boardBtn').hidden = !practiceDone().length;
+  $('reportBtn').hidden = !editor;
+  const rows = CASES.filter(c => state.forecasts[c.id]);
+  $('savedWrap').hidden = !rows.length;
+  const tb = $('savedRows'); tb.replaceChildren();
+  for (const c of rows) {
+    const f = state.forecasts[c.id], tr = document.createElement('tr');
+    const fin = f.revised ? f.revised_p : f.p;
+    [c.id.replace('case-', '#'), c.holdout ? 'Screening' : 'Practice', f.fund ? 'Fund' : 'Pass', pct(fin.delivered), pct(fin.follow_on)]
+      .forEach((v, i) => tr.append(el('td', v, i > 2 ? 'num' : '')));
+    tb.append(tr);
+  }
+}
+
+function header(list, i) {
+  $('progressLabel').textContent = `Case ${i + 1} of ${list.length}`;
+  $('progressFill').style.width = (100 * i / list.length) + '%';
+  $('modeLabel').textContent = state.player.mode === 'screening' ? 'Screening' : 'Practice';
+}
+
+/* the next case that is not finished; resumes mid-case at the sparring step */
+function next() {
+  const list = setFor(), i = list.findIndex(c => !isDone(state.forecasts[c.id]));
+  if (i === -1) { finish(); return; }
+  cur = list[i]; header(list, i);
+  const c = cur, hidden = state.player.namesHidden;
+  $('caseCat').textContent = CAT[c.category] || 'Other';
+  $('caseTitle').textContent = hidden ? c.title_hidden : c.title;
+  $('caseDate').textContent = fmtDate(c.posted_date);
+  $('caseAsk').textContent = money(c.ask_usd);
+  $('caseMin').textContent = c.min_funding_usd ? money(c.min_funding_usd) : 'None set';
+  $('caseWords').textContent = c.word_count.toLocaleString('en-US') + ' words';
+  renderProse($('caseText'), hidden ? c.proposal_text_redacted : c.proposal_text);
+  const f = state.forecasts[c.id];
+  if (f && f.stage === 'decided') { startSpar(); return; }
+  $('fundYes').checked = false; $('fundNo').checked = false;
+  $('pDelivered').value = 50; $('pFollow').value = 50; $('rationale').value = '';
+  $('saveNote').textContent = '';
+  dirty = false; syncForm(); showPlay('decide');
+}
+
+function syncForm() {
+  $('oDelivered').textContent = $('pDelivered').value + '%';
+  $('oFollow').textContent = $('pFollow').value + '%';
+  $('orDelivered').textContent = $('rDelivered').value + '%';
+  $('orFollow').textContent = $('rFollow').value + '%';
+  $('rCount').textContent = $('rationale').value.length;
+  $('saveBtn').disabled = !($('fundYes').checked || $('fundNo').checked);
+  const f = cur && state.forecasts[cur.id];
+  if (f && f.p) {
+    const changed = +$('rDelivered').value !== Math.round(f.p.delivered * 100) || +$('rFollow').value !== Math.round(f.p.follow_on * 100);
+    $('sparBtn').textContent = changed ? 'Save revised forecasts' : 'Keep my forecasts';
+  }
+}
+
+/* sparring partner: sees only what the player saw plus their decision; never outcomes */
+function sparPrompt(c, f) {
+  const text = (state.player.namesHidden ? c.proposal_text_redacted : c.proposal_text).slice(0, 24000);
+  return `You are a senior AI safety grantmaker coaching a new colleague. You will see a grant proposal as it was first posted on ${c.posted_date}, and the colleague's decision: fund or pass, two probabilities, and a short rationale.
+
+Ask exactly 3 short, pointed questions that test their reasoning. Draw from:
+- Adverse selection: why has nobody else funded this yet?
+- Team: what evidence shows this team can execute this plan?
+- Counterfactual: what happens if this grant is not made?
+- Theory of impact: how does the output reduce risk from advanced AI?
+- Budget: is the ask sized to the plan?
+- Calibration: is any probability above 85% or below 15% justified?
+Pick the 3 that most expose a weakness in this specific rationale.
+
+Rules: you know nothing about what happened after the proposal was posted; never guess or imply outcomes. Do not give your own verdict. Under 120 words total. Numbered list, one question per line, no preamble.
+
+<proposal>${text}</proposal>
+<ask_usd>${c.ask_usd}</ask_usd>
+<minimum_usd>${c.min_funding_usd}</minimum_usd>
+<decision>${f.fund ? 'fund' : 'pass'}</decision>
+<forecasts>delivered within 12 months: ${pct(f.p.delivered)}; further funding within 18 months: ${pct(f.p.follow_on)}</forecasts>
+<rationale>${f.rationale || '(none given)'}</rationale>`;
+}
+
+function showQuestions(text) {
+  const ol = $('sparQs'); ol.replaceChildren();
+  const lines = text.split('\n').map(s => s.replace(/^\s*(\d+[.)]|[-*])\s*/, '').trim()).filter(Boolean);
+  for (const q of lines.slice(0, 3)) ol.append(el('li', clean(q)));
+}
+
+async function startSpar() {
+  const c = cur, f = state.forecasts[c.id];
+  $('rDelivered').value = Math.round(f.p.delivered * 100); $('rFollow').value = Math.round(f.p.follow_on * 100);
+  $('wasDelivered').textContent = 'You said ' + pct(f.p.delivered);
+  $('wasFollow').textContent = 'You said ' + pct(f.p.follow_on);
+  $('sparNote').textContent = ''; $('sparQs').replaceChildren();
+  syncForm(); showPlay('spar');
+  if (f.sparring) { $('sparWait').hidden = true; showQuestions(f.sparring); return; }
+  $('sparWait').hidden = false;
+  try {
+    if (!sample) sample = await window.claude?.use?.('sample');
+    if (!sample) throw {code: 'not_granted'};
+    const res = await sample(sparPrompt(c, f), {model: 'claude-opus-5-5', modelTier: 'quick', effort: 'low', cache: false,
+      onText: ({text}) => { if (cur === c) { $('sparWait').hidden = true; showQuestions(text); } }});
+    if (cur !== c) return;
+    f.sparring = res.text.trim(); showQuestions(f.sparring);
+    await persist();
+  } catch (err) {
+    if (cur !== c) return;
+    $('sparNote').textContent = err && err.code === 'rate_limited'
+      ? 'The sparring partner is busy. Reflect on your reasoning yourself, revise if you want, and continue.'
+      : 'The sparring partner is not available here. Reflect on your reasoning yourself, revise if you want, and continue.';
+  } finally { if (cur === c) $('sparWait').hidden = true; }
+}
+
+/* scoring one case */
+function brier(p, outcomes) {
+  const qs = QS.filter(q => outcomes[q].value !== null);
+  if (!qs.length) return null;
+  return qs.reduce((s, q) => s + (p[q] - (outcomes[q].value ? 1 : 0)) ** 2, 0) / qs.length;
+}
+
+function outcomeCard(key, id) {
+  const o = cur.reveal.outcomes[key];
+  const v = $(id);
+  v.textContent = o.value === null ? 'Unresolved' : o.value ? 'Yes' : 'No';
+  v.className = 'v ' + (o.value === null ? 'na' : o.value ? 'yes' : 'no');
+  $(id + 'Src').textContent = o.source === 'verified' ? 'verified by hand' : 'automatic proxy';
+  $(id + 'Note').textContent = o.note || '';
+  const ev = $(id + 'Ev'); ev.replaceChildren();
+  o.evidence.filter(u => /^https:\/\//.test(u)).slice(0, 3).forEach((u, i) => {
+    const a = el('a', i ? `source ${i + 1}` : 'Evidence'); a.href = u; a.target = '_blank'; a.rel = 'noopener';
+    if (i) ev.append(' · '); ev.append(a);
+  });
+}
+
+function reveal() {
+  const c = cur, r = c.reveal, f = state.forecasts[c.id], d = r.decision;
+  $('rvKicker').textContent = state.player.namesHidden ? 'The reveal: this was' : 'The reveal';
+  $('rvTitle').textContent = c.title;
+  $('rvLink').href = /^https:\/\//.test(r.url) ? r.url : '#';
+  $('rvDecision').textContent = d.funded ? 'Funded' : 'Passed';
+  $('rvDecision').className = 'v ' + (d.funded ? 'yes' : 'no');
+  $('rvDecisionNote').textContent = d.funded
+    ? `${money(d.amount_usd)} raised, ${money(d.regrantor_usd)} from regrantors (${d.funders.join(', ') || 'unnamed'})${d.crowd_usd ? ` and ${money(d.crowd_usd)} from other donors` : ''}.`
+    : 'It never reached its minimum. A regrantor looked at it and did not back it.';
+  $('rvMatch').textContent = f.fund === d.funded ? 'You made the same call.' : `You chose to ${f.fund ? 'fund' : 'pass'}: a different call.`;
+  outcomeCard('delivered', 'rvDelivered'); outcomeCard('follow_on', 'rvFollow');
+
+  const b = r.baselines, rows = [];
+  rows.push({name: f.revised ? 'You, revised' : 'You', p: f.revised ? f.revised_p : f.p, you: true});
+  if (f.revised) rows.push({name: 'You, before sparring', p: f.p});
+  if (b.claude) rows.push({name: b.claude.recognized ? 'Claude*' : 'Claude', p: b.claude});
+  rows.push({name: 'Regrantors', p: b.regrantors}, {name: 'Base rate', p: b.base_rate}, {name: 'Word count', p: b.word_count});
+  const scored = rows.map(x => ({...x, s: brier(x.p, r.outcomes)}));
+  const bars = $('rvBars'); bars.replaceChildren();
+  if (scored[0].s === null) {
+    $('rvScoreNote').textContent = 'Neither outcome is resolved yet for this case, so it is not scored.';
+  } else {
+    $('rvScoreNote').textContent = 'Brier score: lower is better; always answering 50% scores 0.25.';
+    for (const x of scored) {
+      const row = el('div', null, 'brow' + (x.you ? ' you' : ''));
+      const t = el('div', null, 't'), s = el('span'); s.style.width = Math.min(100, x.s * 100) + '%'; t.append(s);
+      row.append(el('span', x.name), t, el('span', x.s.toFixed(2), 'n'));
+      bars.append(row);
+    }
+  }
+  $('rvClaudeNote').textContent = [
+    b.claude && b.claude.recognized ? '* Claude recognised this project, so its score here may benefit from hindsight.' : '',
+    'Regrantors: 70% on both questions if they funded it, 30% if not. Base rate: how often each outcome happened across practice cases. Word count: longer proposals get higher probabilities.'
+  ].filter(Boolean).join(' ');
+
+  const rs = $('rvReasoning'); rs.replaceChildren();
+  if (!r.reasoning.length) rs.append(el('p', 'No regrantor wrote reasoning on Manifund.', 'muted'));
+  for (const x of r.reasoning) {
+    const q = el('blockquote');
+    q.append(el('div', `${x.author} · ${x.kind === 'grant rationale' ? 'grant rationale' : 'comment'} · ${fmtDate(x.date)}`, 'by'), el('div', clean(x.text), 'body'));
+    rs.append(q);
+  }
+  $('rvCommunityWrap').hidden = !r.community.length;
+  const cm = $('rvCommunity'); cm.replaceChildren();
+  for (const x of r.community) {
+    const q = el('blockquote');
+    q.append(el('div', `${x.author} · ${fmtDate(x.date)}`, 'by'), el('div', clean(x.text), 'body'));
+    cm.append(q);
+  }
+  showPlay('reveal');
+}
+
+function finish() {
+  if (state.player.mode === 'practice') { renderBoard(); return; }
+  const list = setFor();
+  $('doneCount').textContent = list.filter(c => isDone(state.forecasts[c.id])).length;
+  $('doneText').textContent = state.player.mode === 'screening'
+    ? 'You have finished the screening set. Your answers are saved for the funder\'s report.'
+    : 'You have finished the practice set. Your overall scores and calibration chart arrive in the next build.';
+  show('done');
+}
+
+/* scoreboard and report helpers */
+const S = Scoring, f2 = x => x === null || x === undefined ? '-' : x.toFixed(2);
+const pctOrDash = x => x === null || x === undefined ? '-' : pct(x);
+const finalP = f => f.revised ? f.revised_p : f.p;
+function evalRows(list, getOutcomes, getBase) {
+  /* list: [{c|a, f}]. Rows for the player, Claude and the baselines; each row's skill is against the
+     base rate on that row's own cases. */
+  const rowOf = (name, xs, getP, you) => {
+    const items = xs.map(x => ({p: getP(x), outcomes: getOutcomes(x)}));
+    const b = S.brier(items);
+    const base = S.brier(xs.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
+    return {name, you, items, b, skill: S.skill(b.overall, base)};
+  };
+  const rows = [rowOf('You', list, x => finalP(x.f), true), rowOf('You, before sparring', list, x => x.f.p)];
+  const withClaude = list.filter(x => getBase(x).claude);
+  if (withClaude.length) {
+    rows.push(rowOf('Claude', withClaude, x => getBase(x).claude));
+    const unseen = withClaude.filter(x => !getBase(x).claude.recognized);
+    if (unseen.length && unseen.length < withClaude.length) rows.push(rowOf(`Claude, unrecognised only (${unseen.length})`, unseen, x => getBase(x).claude));
+  }
+  rows.push(rowOf('Regrantors', list, x => getBase(x).regrantors), rowOf('Base rate', list, x => getBase(x).base_rate),
+            rowOf('Word count', list, x => getBase(x).word_count));
+  const base = S.brier(list.map(x => ({p: getBase(x).base_rate, outcomes: getOutcomes(x)}))).overall;
+  return {base, rows};
+}
+function fillCompare(tbody, rows) {
+  tbody.replaceChildren();
+  for (const r of rows) {
+    const tr = el('tr', null, r.you ? 'you' : '');
+    tr.append(el('td', r.name), el('td', f2(r.b.per.delivered.brier), 'num'), el('td', f2(r.b.per.follow_on.brier), 'num'), el('td', f2(r.b.overall), 'num'), el('td', f2(r.skill), 'num'));
+    tbody.append(tr);
+  }
+}
+
+function drawCal(svg, items) {
+  const cal = S.calibration(items), W = Math.max(svg.clientWidth || 320, 260), H = Math.round(W * 0.8);
+  const m = {l: 44, r: 12, t: 12, b: 40}, w = W - m.l - m.r, h = H - m.t - m.b;
+  const X = v => m.l + v * w, Y = v => m.t + (1 - v) * h, NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, at, text) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (text != null) n.textContent = text; return n; };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+  for (const v of [0, .2, .4, .6, .8, 1]) {
+    svg.append(mk('line', {x1: X(v), x2: X(v), y1: Y(0), y2: Y(1), stroke: 'var(--line)'}), mk('line', {x1: X(0), x2: X(1), y1: Y(v), y2: Y(v), stroke: 'var(--line)'}));
+    svg.append(mk('text', {x: X(v), y: H - m.b + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)'}, pct(v)));
+    svg.append(mk('text', {x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--soft)'}, pct(v)));
+  }
+  svg.append(mk('line', {x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: 'var(--soft)', 'stroke-dasharray': '4 4'}));
+  svg.append(mk('text', {x: X(.5), y: H - 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)'}, 'You said'));
+  svg.append(mk('text', {x: 12, y: Y(.5), 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--soft)', transform: `rotate(-90 12 ${Y(.5)})`}, 'Came true'));
+  for (const b of cal) {
+    if (!b.n) continue;
+    const grey = b.n < 10, cx = X(b.meanP), cy = Y(b.share);
+    svg.append(mk('circle', {cx, cy, r: 7 + Math.min(b.n, 20) / 2, fill: grey ? 'var(--soft)' : 'var(--hot)', 'fill-opacity': grey ? .5 : .9}));
+    svg.append(mk('text', {x: cx, y: cy - 12 - Math.min(b.n, 20) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)'}, 'n=' + b.n));
+  }
+}
+
+let calItems = [];
+const calObserver = new ResizeObserver(() => { if (!$('board').hidden) drawCal($('calSvg'), calItems); });
+calObserver.observe($('calSvg'));
+
+function renderBoard() {
+  const list = CASES.filter(c => !c.holdout && c.reveal && isDone(state.forecasts[c.id])).map(c => ({c, f: state.forecasts[c.id]}));
+  const n = list.length;
+  $('bdTitle').textContent = `Your scoreboard after ${n} case${n === 1 ? '' : 's'}`;
+  const {base, rows} = evalRows(list, x => x.c.reveal.outcomes, x => x.c.reveal.baselines);
+  const you = rows[0], before = rows[1];
+  $('bdBrier').textContent = f2(you.b.overall);
+  $('bdSkill').textContent = f2(you.skill);
+  const dec = S.decisions(list.map(x => ({fund: x.f.fund, expert: x.c.reveal.decision.funded, good: x.c.reveal.outcomes.delivered.value})));
+  $('bdAgree').textContent = pctOrDash(dec.agreeRate);
+  $('bdAgreeNote').textContent = `You funded ${pctOrDash(dec.fundRate)}; the regrantors funded ${pctOrDash(dec.expertRate)}.`;
+  const delta = you.b.overall !== null && before.b.overall !== null ? you.b.overall - before.b.overall : null;
+  const revised = list.filter(x => x.f.revised).length;
+  $('bdRev').textContent = delta === null ? '-' : (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta).toFixed(3);
+  $('bdRevNote').textContent = `You revised on ${revised} of ${n} cases. A minus means revising improved your Brier score.`;
+  fillCompare($('bdRows'), rows);
+  $('bdRowsNote').textContent = 'Brier scores, lower is better. Skill compares each with the base rate on the same cases. Outcomes are automatic proxies unless hand-checked.';
+  const pr = S.profile(you.items, list.map(x => ({fund: x.f.fund, good: x.c.reveal.outcomes.delivered.value})), base);
+  const lab = $('bdLabels'); lab.replaceChildren();
+  if (n < 10) { $('bdProfileNote').textContent = `Your profile appears after 10 cases (${n} so far).`; }
+  else {
+    for (const l of pr.labels) lab.append(el('span', l));
+    const names = {delivered: 'delivery', follow_on: 'follow-on funding'};
+    $('bdProfileNote').textContent = (pr.labels.length ? '' : 'No warning signs: neither over- nor underconfident, neither generous nor strict. ') + (pr.strongest ? `Strongest on ${names[pr.strongest]}.` : '');
+  }
+  const x2 = $('bdX2'); x2.replaceChildren();
+  const cell = (k, v) => { const d = el('div'); d.append(el('b', String(v)), k); return d; };
+  x2.append(el('div', '', 'h'), el('div', 'Delivered', 'h'), el('div', 'Did not deliver', 'h'),
+            el('div', 'Funded', 'h'), cell('good calls', dec.fundGood), cell('misses', dec.fundBad),
+            el('div', 'Passed', 'h'), cell('missed chances', dec.passGood), cell('good calls', dec.passBad));
+  $('bdX2Note').textContent = `${n - dec.judged} case${n - dec.judged === 1 ? '' : 's'} with delivery unresolved are left out. Projects delivered on ${pctOrDash(dec.goodRate)} of the rest.`;
+  calItems = you.items;
+  show('board'); drawCal($('calSvg'), calItems);
+}
+
+/* screening report: owner and editors only; answers come from the database, never the page */
+let rpData = null;
+async function renderReport() {
+  show('report'); $('rpDetail').hidden = true; $('rpRows').replaceChildren();
+  if (!db) { $('rpNote').textContent = 'Sign in as the page owner to see the report.'; return; }
+  $('rpNote').textContent = 'Loading answers and candidates...';
+  try {
+    const [as, ps] = await Promise.all([db.collection('answers').get(), db.collection('players').get()]);
+    const answers = {};
+    for (const d of as.docs) answers[d.id] = d.data();
+    if (!Object.keys(answers).length) { $('rpNote').textContent = 'The screening answers are not loaded into the database yet.'; return; }
+    const cands = [];
+    for (const d of ps.docs) {
+      const r = d.data(), fs = r.forecasts || {};
+      const list = Object.keys(fs).filter(id => answers[id] && fs[id].mode === 'screening' && isDone(upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x))
+        .map(id => ({id, a: answers[id], f: upgrade({x: JSON.parse(JSON.stringify(fs[id]))}).x}));
+      if (list.length) cands.push({name: r.display_name || 'Unnamed', list});
+    }
+    rpData = cands;
+    $('rpNote').textContent = cands.length
+      ? `${cands.length} candidate${cands.length === 1 ? '' : 's'} with screening answers. Choose one for the case-by-case report.`
+      : 'No candidate has finished a screening case yet. Candidates need Contributor access for their answers to reach you.';
+    const tb = $('rpRows');
+    cands.forEach((cd, i) => {
+      const {base, rows} = evalRows(cd.list, x => x.a.outcomes, x => x.a.baselines);
+      const you = rows[0];
+      const dec = S.decisions(cd.list.map(x => ({fund: x.f.fund, expert: x.a.funded, good: x.a.outcomes.delivered.value})));
+      const pr = cd.list.length >= 10 ? S.profile(you.items, cd.list.map(x => ({fund: x.f.fund, good: x.a.outcomes.delivered.value})), base) : null;
+      cd.rows = rows; cd.dec = dec; cd.pr = pr;
+      const tr = el('tr'), td = el('td'), b = el('button', cd.name, 'pick'); b.type = 'button';
+      b.addEventListener('click', () => reportDetail(i)); td.append(b);
+      tr.append(td, el('td', String(cd.list.length), 'num'), el('td', f2(you.b.overall), 'num'), el('td', f2(you.skill), 'num'),
+                el('td', pctOrDash(dec.agreeRate), 'num'), el('td', pr ? (pr.labels.join(', ') || 'No warning signs') : 'After 10 cases'));
+      tb.append(tr);
+    });
+  } catch (err) {
+    $('rpNote').textContent = 'Only the page owner and editors can see the report.';
+  }
+}
+
+function reportText(cd) {
+  const you = cd.rows[0];
+  const lines = [`Screening report: ${cd.name}`, `${cd.list.length} cases. Brier ${f2(you.b.overall)} (lower is better; 0.25 = always 50%). Skill vs base rate ${f2(you.skill)}. Same call as regrantors on ${pctOrDash(cd.dec.agreeRate)}.`];
+  if (cd.pr) lines.push('Profile: ' + (cd.pr.labels.join(', ') || 'no warning signs'));
+  lines.push('', 'Case | call | regrantors | delivered forecast / outcome | follow-on forecast / outcome | Brier');
+  for (const x of cd.list) {
+    const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? 'unresolved' : v ? 'yes' : 'no';
+    lines.push(`${x.a.title} | ${x.f.fund ? 'fund' : 'pass'} | ${x.a.funded ? 'funded' : 'passed'} | ${pct(p.delivered)} / ${yn(o.delivered.value)} | ${pct(p.follow_on)} / ${yn(o.follow_on.value)} | ${f2(S.brier([{p, outcomes: o}]).overall)}`);
+  }
+  lines.push('', 'Same cases: ' + cd.rows.map(r => `${r.name} ${f2(r.b.overall)}`).join('; '));
+  lines.push('Outcomes are automatic proxies unless marked verified in the case file.');
+  return lines.join('\n');
+}
+
+function reportDetail(i) {
+  const cd = rpData[i];
+  $('rpName').textContent = cd.name; $('rpCopyNote').textContent = '';
+  const tb = $('rpCases'); tb.replaceChildren();
+  for (const x of cd.list) {
+    const p = finalP(x.f), o = x.a.outcomes, yn = v => v === null ? '?' : v ? 'yes' : 'no';
+    const tr = el('tr');
+    tr.append(el('td', x.a.title), el('td', x.f.fund ? 'Fund' : 'Pass'), el('td', x.a.funded ? 'Funded' : 'Passed'),
+              el('td', `${pct(p.delivered)} → ${yn(o.delivered.value)}`, 'num'), el('td', `${pct(p.follow_on)} → ${yn(o.follow_on.value)}`, 'num'),
+              el('td', f2(S.brier([{p, outcomes: o}]).overall), 'num'));
+    tb.append(tr);
+  }
+  fillCompare($('rpCompare'), cd.rows);
+  $('rpDetail').hidden = false;
+  $('rpCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(reportText(cd)); $('rpCopyNote').textContent = 'Copied. Paste it into an email or document.'; }
+    catch (err) { $('rpCopyNote').textContent = 'Copying is blocked here; select the table above and copy it instead.'; }
+  };
+}
+
+$('boardBtn').addEventListener('click', renderBoard);
+$('reportBtn').addEventListener('click', renderReport);
+$('boardHome').addEventListener('click', () => { renderStart(); show('start'); });
+$('reportHome').addEventListener('click', () => { renderStart(); show('start'); });
+
+$('startForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('playerName').value.trim();
+  if (!name) { $('playerName').focus(); return; }
+  const mode = $('modeScreening').checked ? 'screening' : 'practice';
+  state.player = {name, mode, namesHidden: $('namesHidden').checked, created_at: state.player?.created_at || new Date().toISOString()};
+  await persist();
+  next();
+});
+
+for (const id of ['pDelivered', 'pFollow', 'rationale', 'fundYes', 'fundNo', 'rDelivered', 'rFollow']) $(id).addEventListener('input', () => { dirty = true; syncForm(); });
+
+$('decisionForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = cur, now = new Date().toISOString();
+  state.forecasts[c.id] = {
+    case_id: c.id, mode: state.player.mode, stage: 'decided', fund: $('fundYes').checked,
+    p: {delivered: $('pDelivered').value / 100, follow_on: $('pFollow').value / 100},
+    rationale: $('rationale').value.slice(0, 300), names_hidden: state.player.namesHidden,
+    revised: false, revised_p: null, sparring: '', created_at: now, updated_at: now
+  };
+  dirty = false;
+  await persist();
+  startSpar();
+});
+
+$('sparForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = cur, f = state.forecasts[c.id];
+  const rp = {delivered: $('rDelivered').value / 100, follow_on: $('rFollow').value / 100};
+  f.revised = rp.delivered !== f.p.delivered || rp.follow_on !== f.p.follow_on;
+  f.revised_p = f.revised ? rp : null;
+  f.stage = 'done'; f.updated_at = new Date().toISOString();
+  dirty = false;
+  await persist();
+  if (state.player.mode === 'practice' && c.reveal) reveal(); else next();
+});
+
+$('nextBtn').addEventListener('click', next);
+$('exitBtn').addEventListener('click', () => { renderStart(); show('start'); });
+$('homeBtn').addEventListener('click', () => { renderStart(); show('start'); });
+window.addEventListener('beforeunload', e => { if (dirty && !$('play').hidden) e.preventDefault(); });
+
+async function loadCases() {
+  const res = await fetch('cases.json');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const reader = res.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    $('startBtn').textContent = `Loading cases... ${Math.round(got / 1024)} KB`;
+  }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+
+/* records saved by the step 2 shell (p_delivered as 0-100, no stage) become finished cases */
+function upgrade(fs) {
+  for (const f of Object.values(fs || {})) {
+    if (!f.p && 'p_delivered' in f) { f.p = {delivered: f.p_delivered / 100, follow_on: f.p_follow_on / 100}; f.stage = 'done'; f.revised = false; f.revised_p = null; f.sparring = ''; }
+  }
+  return fs || {};
+}
+
+async function start(saved) {
+  const s = (saved && saved.player) ? saved : local(true);
+  if (s && s.player) state = {player: s.player, forecasts: upgrade(s.forecasts)};
+  try { CASES = await loadCases(); }
+  catch (err) { $('startBtn').textContent = 'Could not load the cases. Reload the page.'; return; }
+  $('startBtn').disabled = false;
+  renderStart();
+  $('storeNote').textContent = 'Saved in this browser until your account connects.';
+  connect();
+}
+
+async function connect() {
+  try {
+    if (!window.claude?.use) { $('storeNote').textContent = 'Saved in this browser only.'; return; }
+    const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!d || !u) { $('storeNote').textContent = 'Saved in this browser only (sign in to save to your account).'; return; }
+    uid = await u.id();
+    db = d;
+    editor = !!(await u.canEdit());
+    $('reportBtn').hidden = !editor;
+    const snap = await db.doc('players/' + uid).get();
+    if (snap.exists) {
+      const r = snap.data();
+      state.forecasts = Object.assign({}, upgrade(JSON.parse(JSON.stringify(r.forecasts || {}))), state.forecasts);
+      if (!state.player) state.player = {name: r.display_name, mode: r.mode, namesHidden: r.names_hidden, created_at: r.created_at};
+      if (!$('start').hidden) renderStart();
+    }
+    $('storeNote').textContent = 'Saved to your account, visible to you and the page owner.';
+  } catch (err) {
+    db = null;
+    $('storeNote').textContent = 'Saved in this browser only.';
+  }
+}
+
+window.claude?.hot?.snapshot?.(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

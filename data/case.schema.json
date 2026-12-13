@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grantmaker Flight Simulator case (version 1, fast path)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "manifund_id",
+    "manifund_url",
+    "title",
+    "title_hidden",
+    "posted_date",
+    "category",
+    "ask_usd",
+    "min_funding_usd",
+    "proposal_text",
+    "proposal_text_redacted",
+    "redaction_checked",
+    "text_source",
+    "text_flags",
+    "word_count",
+    "actual_decision",
+    "regrantor_reasoning",
+    "outcomes",
+    "needs_verification",
+    "holdout",
+    "community_comments"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^case-[0-9]{3}$"
+    },
+    "manifund_id": {
+      "type": "string"
+    },
+    "manifund_url": {
+      "type": "string",
+      "pattern": "^https://manifund\\.org/projects/"
+    },
+    "title": {
+      "type": "string"
+    },
+    "title_hidden": {
+      "type": "string",
+      "description": "Neutral title shown when names are hidden"
+    },
+    "posted_date": {
+      "type": "string",
+      "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+    },
+    "category": {
+      "enum": [
+        "technical",
+        "governance",
+        "fieldbuilding",
+        "tools",
+        "other"
+      ]
+    },
+    "ask_usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "min_funding_usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "proposal_text": {
+      "type": "string"
+    },
+    "proposal_text_redacted": {
+      "type": "string",
+      "description": "Names removed; auto-drafted, then checked by a person"
+    },
+    "redaction_checked": {
+      "type": "boolean"
+    },
+    "text_source": {
+      "type": "string",
+      "pattern": "^(api|archive:20[0-9]{2}-[0-9]{2}-[0-9]{2})$"
+    },
+    "text_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Warnings such as 'mentions later updates': check against an archive snapshot"
+    },
+    "word_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actual_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "funded",
+        "amount_usd",
+        "regrantor_usd",
+        "crowd_usd",
+        "funders"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "funded",
+            "not-funded"
+          ],
+          "description": "funded: met its minimum, regrantors gave at least half. not-funded: missed its minimum after a regrantor passed"
+        },
+        "funded": {
+          "type": "boolean"
+        },
+        "amount_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total raised on Manifund"
+        },
+        "regrantor_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "crowd_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "funders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Regrantors who donated"
+        }
+      }
+    },
+    "regrantor_reasoning": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "author",
+          "date",
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "grant rationale",
+              "comment"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Comments by regrantors only, up to the funding decision"
+    },
+    "outcomes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "delivered",
+        "follow_on"
+      ],
+      "properties": {
+        "delivered": {
+          "$ref": "#/$defs/outcome"
+        },
+        "follow_on": {
+          "$ref": "#/$defs/outcome"
+        }
+      }
+    },
+    "needs_verification": {
+      "type": "boolean",
+      "description": "Queued for the hand check"
+    },
+    "verification_reason": {
+      "type": "string"
+    },
+    "holdout": {
+      "type": "boolean"
+    },
+    "baselines": {
+      "type": "object",
+      "description": "Filled in by the baselines step"
+    },
+    "community_comments": {
+      "type": "array",
+      "description": "Substantive comments by non-regrantors, shown separately",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "author",
+          "date",
+          "text"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source",
+        "evidence",
+        "note"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "null = unresolved, not scored"
+        },
+        "source": {
+          "enum": [
+            "proxy",
+            "verified"
+          ]
+        },
+        "proxy_value": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "What the automatic check said, kept after verification to measure proxy accuracy"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
