@@ -6,6 +6,8 @@ A player reads a real Manifund proposal as it was first posted. They decide whet
 
 This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026 with public data from Manifund projects. The full design, including what a version on a funder's own data would look like, will be piloted later. 
 
+Authors: Ariana Caiati, Anthony Martini 
+
 ## About this repository
 
 The repository holds everything needed to build, run and check the simulator. It has four parts:
