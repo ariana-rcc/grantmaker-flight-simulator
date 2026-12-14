@@ -6,6 +6,17 @@ A player reads a real Manifund proposal as it was first posted. They decide whet
 
 This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026 with public data from Manifund projects. The full design, including what a version on a funder's own data would look like, will be piloted later. 
 
+## About this repository
+
+The repository holds everything needed to build, run and check the simulator. It has four parts:
+
+- **The data pipeline** (`scripts/`, Python): pulls public project data from Manifund, picks the 30 AI safety cases (20 Practice, 10 Screening), removes details that would give away the outcome, and builds the files the app reads. See [Data pipeline](#data-pipeline).
+- **The scoring** (`app/scoring.js`): turns players' forecasts into scores. It uses the Brier score, shown as points, plus calibration and comparisons with simple baselines. See [What a player is scored on](#what-a-player-is-scored-on-version-1).
+- **The app** (`app/index.html`): the page players use. It is published as a Claude artifact, which lets Claude act as the sparring partner and store players' answers without a separate server. See [The app](#the-app).
+- **The tests** (`tests/`): check the scoring against hand-worked examples and run the app in a headless browser to check each screen.
+
+The outcomes for the 10 Screening cases are kept out of the repository, so candidates can't look them up.
+
 ## Why
 
 AI safety has far more money than trained people to allocate it. Grantmakers learn slowly because real outcomes take 12–24 months to arrive. The simulator gives feedback in minutes by using outcomes that are already known, and it gives funders a scored way to screen grantmaker candidates.
