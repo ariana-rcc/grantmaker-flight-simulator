@@ -4,7 +4,7 @@ Practice and screening for potential AI safety grantmakers, using past grant pro
 
 A player reads a real Manifund proposal as it was first posted. They decide whether to fund it, and give a probability for whether the regrantors funded it, whether the project delivered its main output, and whether the team raised further funding. Claude then "spars" with them: it asks three pointed questions about their reasoning, the way a skeptical senior grantmaker would. The player may change their call and revise their probabilities once. In Practice, the reveal shows what actually happened, what the real regrantors decided and why, and how the player scored against Claude and the regrantors.
 
-This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026 with public data from Manifund projects. The full design, including what a version on a funder's own data would look like, is in [Grantmaker Flight Simulator prototype spec.md](Grantmaker%20Flight%20Simulator%20prototype%20spec.md).
+This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026 with public data from Manifund projects. The full design, including what a version on a funder's own data would look like, will be piloted later. 
 
 ## Why
 
