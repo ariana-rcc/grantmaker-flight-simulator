@@ -1,12 +1,47 @@
 # Grantmaker Flight Simulator
 
+[![Mangrove Grantmaking 50x: First place](https://img.shields.io/badge/Mangrove_Grantmaking_50x-First_place-d4a017)](https://try.mangrove.one/ext/hackathon/grantmaking-50x/entries/grantmaking-flight-simulator)
+[![Live app: Claude artifact](https://img.shields.io/badge/Live_app-Claude_artifact-2f6f5e)](https://claude.ai/artifact/4doVQ6m8UKje6HToUbdhdo)
+![Data: Manifund public API](https://img.shields.io/badge/data-Manifund_public_API-lightgrey)
+![Status: prototype](https://img.shields.io/badge/status-prototype-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Practice and screening for potential AI safety grantmakers, using past grant proposals whose results are already known.
 
-A player reads a real Manifund proposal as it was first posted. They decide whether to fund it, and give a probability for whether the regrantors funded it, whether the project delivered its main output, and whether the team raised further funding. Claude then "spars" with them: it asks three pointed questions about their reasoning, the way a skeptical senior grantmaker would. The player may change their call and revise their probabilities once. In Practice, the reveal shows what actually happened, what the real regrantors decided and why, and how the player scored against Claude and the regrantors.
+**First place in the [Mangrove Grantmaking 50x hackathon](https://try.mangrove.one/ext/hackathon/grantmaking-50x/), December 11 to 13, 2026.** See [our entry](https://try.mangrove.one/ext/hackathon/grantmaking-50x/entries/grantmaking-flight-simulator).
 
-This is a prototype built for the Mangrove Grantmaking 50x Hackathon (Track B: Evaluate), Dec 11–13, 2026 with public data from Manifund projects. The full design, including what a version on a funder's own data would look like, will be piloted later. 
+**Contents:** [What it does](#what-it-does) · [Try it](#try-it) · [Why](#why) · [About the project](#about-the-project) · [About this repository](#about-this-repository) · [How it works](#how-it-works) · [Data pipeline](#data-pipeline) · [Repository layout](#repository-layout) · [Known limitations](#known-limitations) · [Data source](#data-source) · [License](#license)
 
-Authors: Ariana Caiati, Anthony Martini 
+## What it does
+
+A player reads a real Manifund proposal as it was first posted and decides whether to fund it. They also give a probability for three things:
+
+- whether Manifund's regrantors (experts given a budget to allocate) funded it
+- whether the project delivered its main output
+- whether the team raised further funding
+
+An AI sparring partner (Claude) then asks three pointed questions about their reasoning, the way a skeptical senior grantmaker would. The player may change their call and revise their probabilities once. In Practice, the reveal shows what actually happened, what the real regrantors decided and why, and how the player scored against the AI and the regrantors.
+
+## Try it
+
+Open the [live app](https://claude.ai/artifact/4doVQ6m8UKje6HToUbdhdo), choose Practice, and work through a case. Each case goes Read → Decide → Spar → Reveal.
+
+<img width="760" alt="A Practice case: the proposal on the left, the player's decision and forecasts on the right" src="https://github.com/user-attachments/assets/b4a995d7-cc25-4934-bba6-658c244fbdc2" />
+
+## Why
+
+AI safety has far more money than trained people to allocate it. Grantmakers learn slowly because real outcomes take 12–24 months to arrive. The simulator gives feedback in minutes by using outcomes that are already known, and it gives funders a scored way to screen grantmaker candidates.
+
+## About the project
+
+This is a prototype built for the Mangrove Grantmaking 50x Hackathon, Dec 11–13, 2026, with public data from Manifund projects. A fuller version, including one that runs on a funder's own data, is planned for a later pilot.
+
+Authors: Ariana Caiati and Anthony Martini
+
+### Contributions
+
+- Ariana Caiati: came up with the concept, built the app and case pipeline with Claude, hand-checked case outcomes, and wrote the README and prototype spec.
+- Anthony Martini: supported project lead Ariana with ideation, testing and review.
 
 ## About this repository
 
@@ -18,10 +53,6 @@ The repository holds everything needed to build, run and check the simulator. It
 - **The tests** (`tests/`): check the scoring against hand-worked examples and run the app in a headless browser to check each screen.
 
 The outcomes for the 10 Screening cases are kept out of the repository, so candidates can't look them up.
-
-## Why
-
-AI safety has far more money than trained people to allocate it. Grantmakers learn slowly because real outcomes take 12–24 months to arrive. The simulator gives feedback in minutes by using outcomes that are already known, and it gives funders a scored way to screen grantmaker candidates.
 
 ## How it works
 
@@ -36,7 +67,7 @@ In version 1 most outcomes come from automatic checks on Manifund's own data, an
 
 | Score | Measures | Source |
 | --- | --- | --- |
-| Expert match | Did the player fund what Manifund's regrantors funded, and pass on what they passed on? Uses the Fund / Don't fund button, the player's own call. | Manifund donation records and regrantor comments |
+| Expert match | Did the player fund what Manifund's regrantors funded, and pass on what they passed on? This is based on the player's own call (the Fund / Don't fund button). | Manifund donation records and regrantor comments |
 | Predicting the experts | The player's probability that the regrantors funded it (a separate slider from the button), scored against the base rate | The real decision (`actual_decision.funded`) |
 | Delivered | Did the project deliver its main output within 12 months? | Automatic check, hand-checked where it can't see |
 | Follow-on | Did the team raise further funding within 18 months? | Automatic check, hand-checked where it can't see |
@@ -190,10 +221,14 @@ A single HTML/JavaScript page published as a Claude artifact, so the sparring pa
 - **Calibration slope needs more cases** than one Screening run gives (10 cases, 7 funded). It often reports "Not enough data"; the pooled chart in the report is the better read until there is more data.
 - **The shrinkage constant is a placeholder.** `SHRINK_K = 10` in `app/scoring.js` should be re-estimated as (case-level variance) / (between-player variance) once enough candidates have played.
 - **Scores per session rest on few cases** (often 10 to 20), so the score-over-time chart moves a lot from session to session.
-- **Practice runs reset before sessions existed are gone:** reset used to delete them outright, so those records start at the run that was current, and old entries without `session_id` or `revised_fund` count as that run with the first call as the final one.
+- **Practice runs that were reset before the app tracked sessions can't be recovered,** because reset used to delete them. Those players' records start at the run that was current at the time. Older entries without `session_id` or `revised_fund` are counted as part of that run, with the first call treated as the final one.
 - **Claude has no blind funded forecast,** so it is not compared on Predicting the experts or on the players' results screen.
 - **Screening answers loaded before the funded question** lack `outcomes.funded`; the app falls back to the answers' `funded` flag. The live artifact's `answers/` were reloaded with the funded fields on Dec 13, 2026.
 
 ## Data source
 
 Public data from the [Manifund API](https://manifund.org/docs) (`/api/v0/projects`, `/api/v0/comments`, `/api/v0/users`), pulled with a one-second pause between requests.
+
+## License
+
+The code and documentation are released under the [MIT License](LICENSE). Proposal text from Manifund belongs to its authors and is not covered by this license.
